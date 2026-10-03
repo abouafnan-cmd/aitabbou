@@ -3,127 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>متابعة التلاميذ</title>
+    <title>متابعة التلاميذ - الموسم الدراسي الجديد</title>
     <link rel="manifest" href="manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --primary: #2c3e50; --secondary: #34495e; --accent: #27ae60;
-            --bg: #f4f7f6; --card-bg: #ffffff; --text: #333; --text-muted: #777;
-            --border: #ddd; --danger: #e74c3c; --telegram: #0088cc; --excel: #217346;
-            --log-bg: #e8f4f8; --rand: #9b59b6; --input-bg: #fff;
-            --title-color: #2c3e50; --highlight-bg: #fdf2e9;
-        }
-        [data-theme="dark"] {
-            --primary: #1a252f; --secondary: #2c3e50; --accent: #2ecc71;
-            --bg: #121212; --card-bg: #1e1e1e; --text: #e0e0e0; --text-muted: #aaa;
-            --border: #444; --danger: #e74c3c; --log-bg: #2c3e50; --input-bg: #333;
-            --title-color: #a8e6cf; --highlight-bg: #3e2723;
-        }
-
-        body { font-family: 'Tajawal', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 0; transition: background 0.3s, color 0.3s; }
-        header { background-color: var(--primary); color: white; padding: 1rem; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); position: relative;}
-        header h1 { margin: 0; font-size: 1.5rem; }
-        #cloudStatus { font-size: 0.85rem; margin-top: 8px; font-weight: bold; transition: color 0.3s; }
-        .theme-toggle { position: absolute; top: 15px; left: 15px; background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 10px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
-        
-        nav { display: flex; background: var(--secondary); padding: 0.5rem; gap: 5px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-        nav::-webkit-scrollbar { display: none; }
-        nav button { background: rgba(255,255,255,0.1); border: 1px solid transparent; color: white; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 0.9rem; flex-shrink: 0; transition: 0.3s;}
-        nav button.active { background: var(--accent); border-color: var(--accent); font-weight: bold;}
-        
-        .container { padding: 20px; max-width: 1000px; margin: auto; }
-        .controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; background: var(--card-bg); padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);}
-        
-        .search-bar { flex-grow: 1; min-width: 100%; border: 2px solid var(--accent) !important; background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%2327ae60" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>') no-repeat; background-position: right 10px center; padding-right: 35px !important; }
-        
-        select, input[type="text"], input[type="number"], input[type="date"], input[type="month"], input[type="file"], input[type="password"], textarea { padding: 10px; font-family: inherit; border: 1px solid var(--border); border-radius: 5px; font-size: 1rem; background-color: var(--input-bg); color: var(--text); }
-        select, input[type="text"], textarea { flex-grow: 1; min-width: 200px;}
-        textarea { resize: vertical; min-height: 80px;}
-        button { cursor: pointer; font-weight: bold; transition: 0.3s; color: white; border: none; padding: 10px; border-radius: 5px;}
-        button.btn-primary { background-color: var(--accent); }
-        button.btn-danger { background-color: var(--danger); }
-        button.btn-whatsapp { background-color: #25D366; }
-        button.btn-telegram { background-color: var(--telegram); }
-        button.btn-download { background-color: #3498db; }
-        button.btn-excel { background-color: var(--excel); }
-        
-        .student-row { background: var(--card-bg); padding: 15px; margin-bottom: 12px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px; border-right: 4px solid var(--accent); transition: 0.2s;}
-        .student-name { font-weight: bold; font-size: 1.2rem; color: var(--title-color); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;}
-        .student-number { background: var(--secondary); color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.9rem;}
-        .options-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: rgba(128,128,128,0.05); padding: 10px; border-radius: 5px;}
-        .options-group strong { min-width: 80px; font-size: 0.95rem; width: 100%; color: var(--title-color);}
-        .options-group label { font-size: 0.9rem; display: flex; align-items: center; gap: 5px; cursor: pointer; background: var(--card-bg); padding: 5px 10px; border-radius: 4px; border: 1px solid var(--border); transition: 0.2s;}
-        
-        .disabled-prep { opacity: 0.4; pointer-events: none; text-decoration: line-through; filter: grayscale(1); }
-
-        .grades-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; background: rgba(128,128,128,0.05); padding: 10px; border-radius: 5px;}
-        .grades-grid div { display: flex; flex-direction: column; gap: 5px;}
-        .grades-grid input { padding: 8px; text-align: center;}
-        .avg-box { background: var(--secondary); color: white; padding: 8px; border-radius: 4px; text-align: center; font-weight: bold; display: flex; align-items: center; justify-content: center; transition: background 0.3s;}
-        
-        .section { display: none; animation: fadeIn 0.3s ease-in-out; }
-        .section.active { display: block; }
-        .card { background: var(--card-bg); padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px;}
-        h2, h3, h4 { color: var(--title-color); margin-top: 0; }
-        
-        #reportDisplay, #noteHistory, #classNotesDisplay, #portfolioDisplay { background: var(--card-bg); padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; line-height: 1.8;}
-        
-        .note-item { background: rgba(231, 76, 60, 0.05); border-right: 4px solid var(--danger); padding: 10px; margin-bottom: 10px; border-radius: 4px; position: relative;}
-        .note-item.positive { background: rgba(46, 204, 113, 0.05); border-color: var(--accent); }
-        .btn-delete-note { position: absolute; left: 10px; top: 10px; background: none; border: none; color: var(--danger); font-size: 1.2rem; cursor: pointer; padding: 0; }
-        
-        .manage-list { list-style: none; padding: 0; margin: 0;}
-        .manage-list li { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid var(--border); align-items: center; background: rgba(128,128,128,0.05); margin-bottom: 5px; border-radius: 4px;}
-        
-        .log-entry { background: var(--log-bg); padding: 15px; border-radius: 8px; margin-bottom: 10px; border-right: 4px solid var(--accent); position: relative;}
-        .log-entry ul { margin: 5px 0; padding-right: 20px; }
-        .delete-log { position: absolute; left: 15px; top: 15px; background: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem;}
-        
-        .classroom-container { background: rgba(128,128,128,0.05); padding: 20px; border-radius: 10px; border: 2px solid var(--border); overflow-x: auto;}
-        .teachers-desk { background: var(--secondary); color: white; text-align: center; padding: 15px; border-radius: 8px; font-weight: bold; font-size: 1.2rem; letter-spacing: 2px; margin-top: 30px; }
-        .grid-rows { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; min-width: 1200px; } 
-        .desk { background: #dcdde1; padding: 8px; border-radius: 8px; border-bottom: 5px solid #7f8c8d; display: flex; gap: 8px; margin-bottom: 15px;}
-        [data-theme="dark"] .desk { background: #2f3640; border-bottom: 5px solid #1e272e; }
-        .seat { background: var(--card-bg); flex: 1; padding: 10px; border-radius: 4px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; position: relative; transition: 0.3s;}
-        .seat select { padding: 8px 5px; font-size: 1rem; width: 100%; min-width: 0; font-weight: bold; color: var(--primary);} 
-        [data-theme="dark"] .seat select { color: #a8e6cf; }
-        .seat.empty { background: rgba(231, 76, 60, 0.1); border-color: var(--danger); }
-        .seat-actions { display: flex; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 8px;}
-        .seat-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; padding: 2px 5px; border-radius: 4px; transition: 0.2s;}
-        .seat-btn:hover { background: rgba(0,0,0,0.1); }
-        .warning-badge { position: absolute; top: -10px; right: -10px; background: var(--danger); color: white; width: 25px; height: 25px; border-radius: 50%; font-size: 0.9rem; font-weight: bold; display: flex; justify-content: center; align-items: center; z-index: 2; box-shadow: 0 2px 4px rgba(0,0,0,0.2);}
-
-        #pinScreen { position: fixed; top:0; left:0; width:100%; height:100%; background: linear-gradient(135deg, #2c3e50, #3498db); z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white;}
-        .pin-card { background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); padding: 40px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); text-align: center; border: 1px solid rgba(255,255,255,0.2); width: 80%; max-width: 350px;}
-        .pin-card h2 { color: white; font-size: 1.8rem; margin-bottom: 10px; }
-        .pin-card p { color: #d1d8e0; margin-bottom: 25px; font-size: 0.9rem;}
-        .pin-input-container { display: flex; justify-content: center; margin-bottom: 25px;}
-        .pin-input-container input { width: 100%; letter-spacing: 25px; font-size: 2.5rem; text-align: center; border-radius: 10px; border: 2px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.9); color: #2c3e50; padding: 15px 0;}
-        .pin-input-container input:focus { outline: none; border-color: #2ecc71; box-shadow: 0 0 10px rgba(46, 204, 113, 0.5); }
-        
-        #toastContainer { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px;}
-        .toast { background: var(--accent); color: white; padding: 12px 24px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); font-weight: bold; animation: slideUp 0.3s, fadeOut 0.5s 2.5s forwards; text-align: center;}
-        
-        .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; }
-        .dash-card { background: var(--accent); color: white; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1);}
-        .dash-card h2 { margin: 0; font-size: 2.5rem; color: white;}
-        .dash-card p { margin: 5px 0 0 0; font-size: 1rem; opacity: 0.9;}
-        .dash-card.blue { background: #3498db; }
-        .dash-card.red { background: #e74c3c; }
-
-        .session-status-bar { background: rgba(52, 152, 219, 0.1); border: 1px solid #3498db; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
-
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes fadeOut { to { opacity: 0; visibility: hidden; } }
-
-        @media print {
-            body * { visibility: hidden; }
-            #printArea, #printArea * { visibility: visible; color: black !important; }
-            #printArea { position: absolute; left: 0; top: 0; width: 100%; }
-        }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
@@ -163,15 +46,16 @@
 </nav>
 
 <div class="container">
-
+    <!-- لوحة التحكم -->
     <div id="dashboardTab" class="section active">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">مرحباً بك أستاذي الكريم 🌟</h3>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">مرحباً بك أستاذي الكريم في الموسم الجديد 🌟</h3>
             <p style="color: var(--text-muted);">نظرة عامة على إحصائيات الأقسام:</p>
             <div class="dash-grid" id="dashGrid"></div>
         </div>
     </div>
 
+    <!-- تتبع الأداء -->
     <div id="tracking" class="section">
         <div class="controls">
             <input type="date" id="recordDate" onchange="loadStudents()">
@@ -181,20 +65,14 @@
         
         <div id="sessionStatusContainer" class="session-status-bar" style="display:none;">
             <strong style="color: var(--primary);">وضعية الحصة:</strong>
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                <input type="radio" name="sessionStatus" value="normal" checked onchange="changeSessionStatus()"> حصة عادية (تتبع الإعداد)
-            </label>
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                <input type="radio" name="sessionStatus" value="no_prep" onchange="changeSessionStatus()"> لم يتم التكليف بالإعداد
-            </label>
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                <input type="radio" name="sessionStatus" value="exam" onchange="changeSessionStatus()"> إنجاز فرض محروس
-            </label>
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="sessionStatus" value="normal" checked onchange="changeSessionStatus()"> حصة عادية (تتبع الإعداد)</label>
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="sessionStatus" value="no_prep" onchange="changeSessionStatus()"> لم يتم التكليف بالإعداد</label>
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 5px;"><input type="radio" name="sessionStatus" value="exam" onchange="changeSessionStatus()"> إنجاز فرض محروس</label>
         </div>
-
         <div id="studentsList"><p style="text-align: center; color: var(--text-muted); padding: 20px;">المرجو اختيار التاريخ والقسم.</p></div>
     </div>
 
+    <!-- خريطة الجلوس والمراقبة -->
     <div id="seatingTab" class="section">
         <div class="card">
             <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">🗺️ الوضعية أثناء المراقبة (خريطة الجلوس)</h3>
@@ -202,8 +80,8 @@
                 <input type="date" id="seatingDate" onchange="loadSeatingMap()">
                 <select id="seatingClassSelect" onchange="loadSeatingMap()"><option value="">-- اختر القسم لتوزيع المقاعد --</option></select>
                 <button class="btn-primary" onclick="saveSeatingMap()">💾 حفظ وضعية المراقبة</button>
+                <button class="btn-warning" onclick="printSeatingMap()">🖨️ طباعة خريطة الحراسة</button>
             </div>
-            
             <div id="classroomMap" class="classroom-container" style="display:none;">
                 <div class="grid-rows" id="desksContainer"></div>
                 <div class="teachers-desk">👨‍🏫 مكتب الأستاذ (السبورة)</div>
@@ -212,6 +90,7 @@
         </div>
     </div>
 
+    <!-- الملف الشامل للتلميذ -->
     <div id="portfolioTab" class="section">
         <div class="card">
             <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📁 الملف الشامل للتلميذ</h3>
@@ -224,19 +103,17 @@
         </div>
     </div>
 
+    <!-- الإجراءات التأديبية -->
     <div id="disciplinaryTab" class="section">
         <div class="card" style="border: 1px solid var(--danger);">
             <h3 style="color: var(--danger); border-bottom: 1px solid var(--border); padding-bottom: 10px;">⚖️ اتخاذ إجراء تأديبي</h3>
-            <p style="font-size: 0.95rem; line-height: 1.6; color: var(--text-muted);">
-                صفحة خاصة باستعراض التلميذات والتلاميذ الذي اتخذت فيهم إجراءات تأديبية، وكتب في حقهم تقرير تأديبي إلى الإدارة.
-            </p>
             <div class="controls" style="margin-top: 15px;">
                 <input type="date" id="discDate">
                 <select id="discClassSelect" onchange="loadDiscStudents()"><option value="">-- اختر القسم --</option></select>
                 <select id="discStudentSelect" style="display:none;"><option value="">-- اختر التلميذ --</option></select>
             </div>
             <div id="discUploadArea" style="display:none; margin-top: 15px; padding: 15px; border-radius: 8px; border: 1px dashed var(--danger);">
-                <strong style="display:block; margin-bottom: 10px; color: var(--danger);">📎 إرفاق التقرير التأديبي (ملف PDF):</strong>
+                <strong style="display:block; margin-bottom: 10px; color: var(--danger);">📎 إرفاق التقرير التأديبي (PDF):</strong>
                 <input type="file" id="discPdfFile" accept="application/pdf" style="width: 100%; box-sizing: border-box; margin-bottom: 15px;">
                 <button class="btn-danger" style="width: 100%;" onclick="saveDisciplinary()">💾 حفظ الإجراء وإرفاق التقرير</button>
             </div>
@@ -250,20 +127,45 @@
         </div>
     </div>
 
+    <!-- القرعة العشوائية مع المؤقت الرقمي -->
     <div id="randomizerTab" class="section">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">🎲 عجلة القرعة العشوائية</h3>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">🎲 عجلة القرعة والمشاركات التفاعلية</h3>
             <div class="controls">
                 <select id="randClassSelect"><option value="">-- اختر القسم (لسحب تلميذ) --</option></select>
                 <select id="randCatSelect"><option value="">-- اختر مجموعة الموضوعات --</option></select>
             </div>
-            <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+            
+            <div style="background: rgba(128,128,128,0.05); padding: 10px; border-radius: 5px; margin-bottom: 15px;">
+                <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: bold;">
+                    <input type="checkbox" id="excludePickedStudents"> استبعاد التلميذ المختار مؤقتاً لضمان تكافؤ الفرص
+                </label>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
                 <button class="btn-primary" style="background-color: var(--rand); flex-grow: 1;" onclick="drawRandom('both')">🎲 سحب تلميذ + موضوع</button>
                 <button class="btn-primary" style="background-color: var(--secondary); flex-grow: 1;" onclick="drawRandom('topic')">🎯 سحب موضوع فقط</button>
                 <button class="btn-primary" style="background-color: #e67e22; flex-grow: 1;" onclick="drawRandom('student')">👤 سحب تلميذ فقط</button>
+                <button class="btn-warning" onclick="resetExcludedStudents()">🔄 إعادة تعيين المستبعدين</button>
             </div>
+
+            <!-- مؤقت التحدي -->
+            <div class="timer-box">
+                <div style="font-size: 0.95rem; color: #d1d8e0;">⏱️ مؤقت الإلقاء والتحدي:</div>
+                <div class="timer-display" id="timerDisplay">01:00</div>
+                <div class="timer-controls">
+                    <button class="btn-primary" onclick="setTimer(30)">30 ث</button>
+                    <button class="btn-primary" onclick="setTimer(60)">1 دقيقة</button>
+                    <button class="btn-primary" onclick="setTimer(180)">3 دقائق</button>
+                    <button class="btn-warning" onclick="startTimer()">▶️ بدء</button>
+                    <button class="btn-danger" onclick="pauseTimer()">⏸️ إيقاف</button>
+                    <button class="btn-secondary" style="background:#555;" onclick="resetTimer()">⏹️ تصفير</button>
+                </div>
+            </div>
+
             <div id="drawResult" style="display:none; background: var(--highlight-bg); border: 2px dashed #e67e22; padding: 20px; text-align: center; border-radius: 10px; margin-bottom: 20px; animation: fadeIn 0.5s;"></div>
         </div>
+        
         <div class="card">
             <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📂 إدارة موضوعات القرعة</h3>
             <div class="controls">
@@ -276,7 +178,19 @@
         </div>
     </div>
 
+    <!-- دفتر النصوص مع مؤشر وتيرة الإنجاز -->
     <div id="lessonLogTab" class="section">
+        <div class="progress-card">
+            <h4 style="margin: 0; color: var(--primary);">📈 وتيرة إنجاز البرنامج الدراسي لهذا القسم:</h4>
+            <div class="progress-stats" id="curriculumStats">
+                <div class="stat-item"><strong id="statTexts">0</strong>النصوص</div>
+                <div class="stat-item"><strong id="statLang">0</strong>الدرس اللغوي</div>
+                <div class="stat-item"><strong id="statExpr">0</strong>التعبير والإنشاء</div>
+                <div class="stat-item"><strong id="statLit">0</strong>المؤلفات</div>
+                <div class="stat-item"><strong id="statTotal" style="color:var(--danger)">0</strong>المجموع</div>
+            </div>
+        </div>
+
         <div class="controls">
             <input type="date" id="lessonDate" onchange="viewLessonLog()">
             <select id="lessonClassSelect" onchange="viewLessonLog()"><option value="">-- اختر القسم --</option></select>
@@ -299,21 +213,18 @@
                     <strong style="color: var(--accent);">📘 الحصة الأولى:</strong>
                     <div class="options-group" style="background: transparent; padding: 10px 0 0 0;">
                         <label><input type="checkbox" name="texts_s1" value="التقديم"> التقديم</label>
-                        <label><input type="checkbox" name="texts_s1" value="ملاحظة النص وصياغة الفرضية"> ملاحظة النص وصياغة الفرضية</label>
+                        <label><input type="checkbox" name="texts_s1" value="ملاحظة النص وصياغة الفرضية"> ملاحظة وصياغة الفرضية</label>
                         <label><input type="checkbox" name="texts_s1" value="فهم النص"> فهم النص</label>
                         <label><input type="checkbox" name="texts_s1" value="تقويم مرحلي"> تقويم مرحلي</label>
                     </div>
                 </div>
                 <div style="background: var(--highlight-bg); padding: 15px; border-radius: 5px;">
-                    <strong style="color: #d35400;">📙 الحصة الثانية:</strong>
+                    <strong style="color: #d35400;">📙 الحصة الثانية (التحليل):</strong>
                     <div class="options-group" style="background: transparent; padding: 10px 0;">
-                        <strong style="font-size: 0.85rem; color: #d35400;">🔍 تحليل النص:</strong>
                         <label><input type="checkbox" name="texts_s2_analysis" value="الحقول الدلالية"> الحقول الدلالية</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="أساليب التفسير"> أساليب التفسير</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="أساليب الحجاج"> أساليب الحجاج</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="ملامح الأسلوب التقريري"> الأسلوب التقريري</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="البناء الحجاجي"> البناء الحجاجي</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="الحجج الموظفة"> الحجج الموظفة</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="الروابط اللغوية ودلالتها"> الروابط اللغوية</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="الرؤية السردية"> الرؤية السردية</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="البنية العاملية"> البنية العاملية</label>
@@ -322,11 +233,6 @@
                         <label><input type="checkbox" name="texts_s2_analysis" value="الصورة الشعرية"> الصورة الشعرية</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="البنية الإيقاعية"> البنية الإيقاعية</label>
                         <label><input type="checkbox" name="texts_s2_analysis" value="الأساليب الإنشائية"> الأساليب الإنشائية</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="الجمل الطويلة ووظيفتها"> الجمل الطويلة</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="الوضعية التواصلية"> الوضعية التواصلية</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="الوصف ودلالته"> الوصف ودلالته</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="الوصف الذاتي والموضوعي"> الوصف الذاتي والموضوعي</label>
-                        <label><input type="checkbox" name="texts_s2_analysis" value="عناصر أخرى متصلة بالنص"> عناصر أخرى</label>
                     </div>
                     <div class="options-group" style="background: transparent; padding: 10px 0 0 0; border-top: 1px solid rgba(0,0,0,0.1);">
                         <strong style="font-size: 0.85rem; color: #d35400;">📝 خواتيم الحصة:</strong>
@@ -335,27 +241,30 @@
                     </div>
                 </div>
             </div>
-            <div id="comp_lang" style="display:none; animation: fadeIn 0.3s;">
-                <input type="text" id="lang_title" placeholder="الظاهرة اللغوية المدروسة" style="width: 100%; box-sizing: border-box;">
-            </div>
+            <div id="comp_lang" style="display:none; animation: fadeIn 0.3s;"><input type="text" id="lang_title" placeholder="الظاهرة اللغوية" style="width: 100%;"></div>
             <div id="comp_expr" style="display:none; animation: fadeIn 0.3s;">
-                <input type="text" id="expr_title" placeholder="عنوان المهارة" style="width: 100%; margin-bottom: 10px; box-sizing: border-box;">
+                <input type="text" id="expr_title" placeholder="عنوان المهارة" style="width: 100%; margin-bottom: 10px;">
                 <div class="options-group">
-                    <strong style="color: var(--title-color);">النشاط المنجز:</strong>
                     <label><input type="checkbox" name="expr_steps" value="أنشطة الاكتساب"> أنشطة الاكتساب</label>
                     <label><input type="checkbox" name="expr_steps" value="أنشطة التطبيق"> أنشطة التطبيق</label>
-                    <label><input type="checkbox" name="expr_steps" value="أنشطة الإنتاج والتقويم"> أنشطة الإنتاج والتقويم</label>
+                    <label><input type="checkbox" name="expr_steps" value="أنشطة الإنتاج"> أنشطة الإنتاج والتقويم</label>
                 </div>
             </div>
             <div id="comp_lit" style="display:none; animation: fadeIn 0.3s;">
                 <div class="options-group" style="margin-bottom: 10px;">
-                    <strong style="color: var(--title-color);">القراءة المنجزة:</strong>
                     <label><input type="checkbox" name="lit_steps" value="القراءة التوجيهية"> القراءة التوجيهية</label>
                     <label><input type="checkbox" name="lit_steps" value="القراءة التحليلية"> القراءة التحليلية</label>
                     <label><input type="checkbox" name="lit_steps" value="القراءة التركيبية"> القراءة التركيبية</label>
                 </div>
-                <textarea id="lit_content" placeholder="المحتوى المنجز (اختياري)..." style="width: 100%; box-sizing: border-box;"></textarea>
+                <textarea id="lit_content" placeholder="المحتوى المنجز..."></textarea>
             </div>
+
+            <!-- خانة التوجيهات والملاحظات البيداغوجية السريعة -->
+            <div style="margin-top: 15px;">
+                <label style="font-weight: bold; color: var(--primary); display: block; margin-bottom: 5px;">📌 ملاحظات وتوجيهات بيداغوجية سريعة للحصة القادمة (اختياري):</label>
+                <textarea id="lessonPedagogicalNotes" placeholder="مثال: تعزيز المكتسبات في درس الاستعارة، التوقف عند منتصف التحليل..." style="width: 100%; box-sizing: border-box;"></textarea>
+            </div>
+
             <button class="btn-primary" style="margin-top: 15px; width: 100%;" onclick="saveLessonLog()">📥 حفظ في دفتر النصوص</button>
         </div>
         <div class="card" id="lessonDisplayArea" style="display:none;">
@@ -364,30 +273,32 @@
         </div>
     </div>
 
+    <!-- الفروض المصغرة وتصحيح الدفاتر -->
     <div id="miniExamsTab" class="section">
         <div class="controls">
             <input type="date" id="miniExamsDate" onchange="loadMiniExams()">
             <select id="miniExamsClassSelect" onchange="loadMiniExams()"><option value="">-- اختر القسم --</option></select>
             <select id="miniExamTypeSelect" onchange="loadMiniExams()">
-                <option value="">-- اختر نوع الفرض --</option>
+                <option value="">-- اختر نوع النشاط/الفرض --</option>
                 <option value="خلاصة تركيبية">خلاصة تركيبية</option>
                 <option value="موضوع إنشائي">موضوع إنشائي</option>
                 <option value="تطبيقات لغوية">تطبيقات لغوية</option>
                 <option value="تقويم مرحلي">تقويم مرحلي</option>
-                <option value="تقويم تشخيصي">تقويم تشخيصي</option>
+                <option value="تصحيح الدفتر" style="color: var(--accent); font-weight: bold;">تصحيح الدفتر</option>
             </select>
-            <input type="text" class="search-bar" id="searchMiniExams" placeholder="🔍 بحث سريع عن تلميذ..." onkeyup="filterList('searchMiniExams', 'miniExamsList')">
+            <input type="text" class="search-bar" id="searchMiniExams" placeholder="🔍 بحث سريع..." onkeyup="filterList('searchMiniExams', 'miniExamsList')">
         </div>
         <div id="miniExamsList"><p style="text-align: center; color: var(--text-muted); padding: 20px;">المرجو إكمال الاختيارات أعلاه.</p></div>
     </div>
 
+    <!-- الملاحظات الخاصة -->
     <div id="notesTab" class="section">
         <div class="card">
             <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📝 تسجيل ملاحظة خاصة</h3>
             <div class="controls">
                 <input type="date" id="noteDate" onchange="loadNoteStudents()">
                 <select id="noteClassSelect" onchange="loadNoteStudents()"><option value="">-- اختر القسم --</option></select>
-                <input type="text" class="search-bar" id="searchNotes" placeholder="🔍 ابحث واكتب اسم التلميذ هنا..." onkeyup="filterDropdown('searchNotes', 'noteStudentSelect', 'noteClassSelect')">
+                <input type="text" class="search-bar" id="searchNotes" placeholder="🔍 ابحث واكتب اسم التلميذ..." onkeyup="filterDropdown('searchNotes', 'noteStudentSelect', 'noteClassSelect')">
                 <select id="noteStudentSelect" onchange="loadStudentHistory()" style="display:none;"><option value="">-- اختر التلميذ --</option></select>
             </div>
             
@@ -399,18 +310,14 @@
                     <label><input type="checkbox" value="عدم الالتزام بارتداء الوزرة"> عدم الالتزام بارتداء الوزرة</label>
                     <label><input type="checkbox" value="لم يحضر واجباته المدرسية"> لم يحضر واجباته المدرسية</label>
                     <label><input type="checkbox" value="عدم الالتزام بكتابة الدرس"> عدم الالتزام بكتابة الدرس</label>
-                    <label><input type="checkbox" value="النوم فوق الطاولة رغم تكرار التنبيه"> النوم فوق الطاولة رغم تكرار التنبيه</label>
-                    <label><input type="checkbox" value="الإكثار من الضحك في القسم"> الإكثار من الضحك في القسم</label>
                     <label><input type="checkbox" value="الإكثار من التشويش والحركة"> الإكثار من التشويش والحركة</label>
-                    <label><input type="checkbox" value="التلفظ بكلمات غير لائقة"> التلفظ بكلمات غير لائقة</label>
-                    <label><input type="checkbox" value="الحديث الثنائي أو الجانبي أثناء الشرح"> الحديث الثنائي أو الجانبي أثناء الشرح</label>
+                    <label><input type="checkbox" value="الحديث الثنائي أو الجانبي أثناء الشرح"> الحديث الثنائي أو الجانبي</label>
                     <label style="color: var(--accent); font-weight:bold;"><input type="checkbox" value="تقديم مشاركة متميزة"> تقديم مشاركة متميزة 🌟</label>
-                    <label style="color: var(--accent); font-weight:bold;"><input type="checkbox" value="استحقاق نقطة حسنة"> استحقاق نقطة حسنة 🌟</label>
                 </div>
                 <button class="btn-primary" style="margin-top:15px;" onclick="saveNotes()">💾 حفظ الملاحظات</button>
             </div>
             <div id="noteHistoryArea" style="display:none; margin-top:20px;">
-                <h3 id="studentArchiveTitle" style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">أرشيف ملاحظات التلميذ</h3>
+                <h3 id="studentArchiveTitle" style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">أرشيف الملاحظات</h3>
                 <div id="noteHistory"></div>
             </div>
             <div id="classNotesArea" style="display:none; margin-top:20px;">
@@ -420,90 +327,91 @@
         </div>
     </div>
 
+    <!-- المراقبة المستمرة -->
     <div id="gradesTab" class="section">
         <div class="controls">
             <input type="date" id="gradesDate" onchange="loadGrades()">
             <select id="gradesClassSelect" onchange="loadGrades()"><option value="">-- اختر القسم --</option></select>
             <input type="text" class="search-bar" id="searchGrades" placeholder="🔍 بحث سريع عن تلميذ..." onkeyup="filterList('searchGrades', 'gradesList')">
-            <button class="btn-primary" style="width: 100%;" onclick="saveGrades()">💾 حفظ النقط</button>
         </div>
-        <div id="gradesActions" style="display: none; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; background: var(--card-bg); padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-            <strong style="width: 100%; color: var(--title-color);">تصدير اللائحة:</strong>
+        <div id="gradesActions" style="display: none; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; background: var(--card-bg); padding: 15px; border-radius: 8px;">
             <button class="btn-whatsapp" onclick="shareGrades('whatsapp')">📱 واتساب</button>
-            <button class="btn-telegram" onclick="shareGrades('telegram')">✈️ تلغرام</button>
             <button class="btn-excel" onclick="shareGrades('excel')">📊 تصدير Excel (CSV)</button>
         </div>
         <div id="gradesList"><p style="text-align: center; color: var(--text-muted); padding: 20px;">المرجو اختيار التاريخ والقسم.</p></div>
     </div>
 
+    <!-- التقارير الشاملة والأسبوعية والشهرية -->
     <div id="reports" class="section">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📊 استخراج التقارير</h3>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📊 استخراج وتصدير التقارير الرسمية</h3>
             <div class="controls">
                 <select id="reportTypeSelect" onchange="toggleReportInputs()" style="flex-grow: 1; font-weight: bold; color: var(--title-color);">
                     <option value="">-- اختر نوع التقرير --</option>
-                    <option value="tracking">تتبع الإعداد والحضور</option>
+                    <option value="tracking">تتبع الإعداد والحضور (مع محول نقط مسار)</option>
                     <option value="notes">الملاحظات الخاصة في القسم</option>
                     <option value="lessons">دفتر النصوص التراكمي</option>
-                    <option value="miniExams">نقط الفروض المصغرة</option>
+                    <option value="miniExams">نقط الفروض / تصحيح الدفاتر</option>
                 </select>
             </div>
-            
             <div class="controls" style="background: rgba(128,128,128,0.05);">
                 <select id="reportTimeframeSelect" onchange="toggleReportInputs()" style="display:none;">
                     <option value="daily">تقرير يومي</option>
-                    <option value="monthly">التقرير الشهري</option>
-                    <option value="all">التقرير الشامل (الموسم كامل)</option>
+                    <option value="weekly">تقرير أسبوعي</option>
+                    <option value="monthly">تقرير شهري</option>
+                    <option value="all">تقرير شامل (الموسم كامل)</option>
                 </select>
-                
                 <input type="date" id="reportDate" onchange="viewReport()" style="display:none;">
+                <input type="week" id="reportWeek" onchange="viewReport()" style="display:none;">
                 <input type="month" id="reportMonth" onchange="viewReport()" style="display:none;">
                 <select id="reportClassSelect" onchange="viewReport()"><option value="">-- اختر القسم --</option></select>
             </div>
-            <button class="btn-primary" style="width: 100%; margin-bottom: 15px;" onclick="viewReport()">🔄 عرض التقرير المخصص</button>
+            <button class="btn-primary" style="width: 100%; margin-bottom: 15px;" onclick="viewReport()">🔄 استخراج التقرير وتحديث الحسابات</button>
             
-            <div id="printArea">
-                <div id="reportDisplay" style="display:none; margin-top: 15px;"></div>
-            </div>
+            <div id="printArea"><div id="reportDisplay" style="display:none; margin-top: 15px;"></div></div>
             
             <div id="reportActions" style="display: none; gap: 10px; margin-top: 15px; flex-wrap: wrap;">
-                <button class="btn-primary" style="background-color: var(--danger);" onclick="printPDFReport()">🖨️ طباعة / استخراج PDF</button>
+                <button class="btn-primary" style="background-color: var(--danger);" onclick="printPDFReport()">🖨️ طباعة / حفظ كـ PDF</button>
+                <button class="btn-excel" onclick="exportReportToExcel()">📊 تصدير Excel للتحرير (CSV)</button>
                 <button class="btn-whatsapp" onclick="shareReport('whatsapp')">📱 واتساب</button>
-                <button class="btn-telegram" onclick="shareReport('telegram')">✈️ تلغرام</button>
                 <button class="btn-download" onclick="shareReport('download')">⬇️ تحميل نصي</button>
             </div>
         </div>
     </div>
 
+    <!-- الإدارة مع النسخ الاحتياطي -->
     <div id="management" class="section">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📂 إضافة / حذف الأقسام</h3>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">💾 النسخ الاحتياطي والأمان الشامل</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem;">قم بتنزيل نسخة احتياطية كاملة من جميع بيانات أقسامك وتلاميذك على حاسوبك تحسباً لأي طارئ:</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button class="btn-primary" onclick="backupDatabase()">📥 تحميل نسخة احتياطية كاملة (JSON)</button>
+                <label class="btn-warning" style="cursor: pointer; padding: 10px; border-radius: 5px;">
+                    📤 استرجاع نسخة احتياطية من ملف
+                    <input type="file" id="restoreFileInput" accept=".json" style="display:none;" onchange="restoreDatabase(event)">
+                </label>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📂 إدارة الأقسام والتلاميذ</h3>
             <div class="controls">
                 <input type="text" id="newClassName" placeholder="اسم القسم الجديد">
                 <button class="btn-primary" onclick="addClass()">➕ إضافة القسم</button>
             </div>
             <div class="controls" style="background: rgba(231, 76, 60, 0.05); border: 1px solid rgba(231, 76, 60, 0.2);">
-                <select id="manageClassSelect" onchange="renderStudentManagement()"><option value="">-- اختر القسم للإدارة --</option></select>
+                <select id="manageClassSelect" onchange="renderStudentManagement()"><option value="">-- اختر القسم --</option></select>
                 <button class="btn-danger" onclick="deleteClass()">🗑️ حذف القسم المختار</button>
             </div>
         </div>
         <div class="card" id="studentManagementArea" style="display:none;">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">👥 إدارة تلاميذ القسم المختار</h3>
-            <div style="margin-bottom: 20px; padding-bottom: 20px; border-bottom: 2px solid var(--border);">
-                <strong style="display:block; margin-bottom:10px; color: var(--title-color);">📥 استيراد لائحة كاملة (txt):</strong>
-                <div style="display: flex; gap:10px;">
-                    <input type="file" id="fileInput" accept=".txt" style="flex-grow:1;">
-                    <button class="btn-primary" onclick="importStudents()">استيراد</button>
-                </div>
-            </div>
             <div style="margin-bottom: 20px;">
-                <strong style="display:block; margin-bottom:10px; color: var(--title-color);">➕ إضافة تلميذ واحد:</strong>
+                <strong style="display:block; margin-bottom:10px; color: var(--title-color);">➕ إضافة تلميذ:</strong>
                 <div style="display: flex; gap:10px;">
                     <input type="text" id="newStudentName" placeholder="الاسم الكامل للتلميذ">
                     <button class="btn-primary" onclick="addStudent()">إضافة</button>
                 </div>
             </div>
-            <strong style="display:block; margin-bottom:10px; color: var(--title-color);">📋 لائحة التلاميذ الحالية:</strong>
             <ul id="manageStudentList" class="manage-list"></ul>
         </div>
     </div>

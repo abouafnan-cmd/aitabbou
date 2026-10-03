@@ -17,7 +17,13 @@ const defaultClasses = ["جذع مشترك علوم 5", "جذع مشترك عل�
 let db = JSON.parse(localStorage.getItem('schoolDB')) || {};
 let isInitialLoad = true;
 let currentReportText = ""; 
+let currentReportTableData = []; // لتصدير Excel للتقارير
 const today = new Date();
+
+// متغيرات المؤقت واستبعاد التلاميذ
+let timerInterval = null;
+let timerSeconds = 60;
+let excludedStudentsList = [];
 
 function initDBStructure() {
     if (!db.classes) db.classes = defaultClasses;
@@ -35,12 +41,11 @@ function initDBStructure() {
 }
 initDBStructure();
 
-/* ================== الإشعارات والوضع الليلي والقفل ومحرك البحث ================== */
+/* ================== إعدادات العرض والحماية ================== */
 function showToast(msg) {
     const container = document.getElementById('toastContainer');
     const toast = document.createElement('div');
-    toast.className = 'toast';
-    toast.innerText = msg;
+    toast.className = 'toast'; toast.innerText = msg;
     container.appendChild(toast);
     setTimeout(() => { toast.remove(); }, 3000);
 }
@@ -48,8 +53,7 @@ function showToast(msg) {
 function updateThemeIcon() {
     const html = document.documentElement;
     const btn = document.getElementById('themeBtn');
-    if (html.getAttribute('data-theme') === 'dark') { btn.innerText = '☀️'; } 
-    else { btn.innerText = '🌙'; }
+    if (html.getAttribute('data-theme') === 'dark') { btn.innerText = '☀️'; } else { btn.innerText = '🌙'; }
 }
 
 function toggleTheme() {
@@ -81,18 +85,15 @@ function processPin() {
     const input = document.getElementById('pinCode').value;
     if(input.length < 4) return alert("الرمز يجب أن يكون 4 أرقام");
     if(!savedPin) {
-        localStorage.setItem('appPin', input);
-        savedPin = input;
+        localStorage.setItem('appPin', input); savedPin = input;
         document.getElementById('pinScreen').style.display = 'none';
-        sessionStorage.setItem('pinUnlocked', 'true');
-        showToast("تم تعيين رمز الحماية بنجاح!");
+        sessionStorage.setItem('pinUnlocked', 'true'); showToast("تم تعيين رمز الحماية بنجاح!");
     } else {
         if(input === savedPin) {
             document.getElementById('pinScreen').style.display = 'none';
             sessionStorage.setItem('pinUnlocked', 'true');
         } else {
-            alert("الرمز السري خاطئ!");
-            document.getElementById('pinCode').value = '';
+            alert("الرمز السري خاطئ!"); document.getElementById('pinCode').value = '';
         }
     }
 }
@@ -103,8 +104,7 @@ function filterList(inputId, listId) {
     const rows = document.getElementById(listId).getElementsByClassName('student-row');
     for (let i = 0; i < rows.length; i++) {
         const name = rows[i].getElementsByClassName('student-name')[0].innerText.toLowerCase();
-        if (name.indexOf(filter) > -1) { rows[i].style.display = "flex"; } 
-        else { rows[i].style.display = "none"; }
+        if (name.indexOf(filter) > -1) { rows[i].style.display = "flex"; } else { rows[i].style.display = "none"; }
     }
 }
 
@@ -112,16 +112,10 @@ function filterDropdown(inputId, selectId, classSelectId) {
     const filter = document.getElementById(inputId).value.toLowerCase();
     const select = document.getElementById(selectId);
     const cls = document.getElementById(classSelectId).value;
-    const currentVal = select.value;
-    
     if(!cls || !db.students[cls]) return;
-    
     select.innerHTML = '<option value="">-- اختر التلميذ --</option>';
     db.students[cls].forEach((s, i) => {
-        if(s.toLowerCase().includes(filter)) {
-            const isSelected = (s === currentVal) ? 'selected' : '';
-            select.innerHTML += `<option value="${s}" ${isSelected}>${i+1} - ${s}</option>`;
-        }
+        if(s.toLowerCase().includes(filter)) select.innerHTML += `<option value="${s}">${i+1} - ${s}</option>`;
     });
     select.style.display = 'block';
 }
@@ -148,7 +142,7 @@ function saveToCloud(showAlert = true, silent = false) {
         if(showAlert && !silent) showToast("تم الحفظ بنجاح!");
     }).catch((error) => {
         statusEl.innerText = "⚠️ مخزن محلياً فقط"; statusEl.style.color = "#e74c3c";
-        if(showAlert && !silent) alert("تم الحفظ محلياً، وسيتم الرفع عند توفر الإنترنت.");
+        if(showAlert && !silent) alert("تم الحفظ محلياً.");
     });
 }
 
@@ -185,9 +179,7 @@ function init() {
     });
     const dateInputs = ['recordDate', 'reportDate', 'noteDate', 'gradesDate', 'miniExamsDate', 'lessonDate', 'discDate', 'seatingDate'];
     dateInputs.forEach(id => { if(document.getElementById(id)) document.getElementById(id).valueAsDate = today; });
-    
-    const currentMonthStr = today.toISOString().substring(0, 7);
-    document.getElementById('reportMonth').value = currentMonthStr;
+    document.getElementById('reportMonth').value = today.toISOString().substring(0, 7);
     loadDashboard();
 }
 
@@ -199,92 +191,15 @@ function switchTab(tabId) {
     refreshCurrentView();
 }
 
-/* ================== لوحة التحكم ================== */
 function loadDashboard() {
     let totalStudents = 0; let classesCount = db.classes.length; let todayAbsences = 0;
     Object.values(db.students).forEach(arr => totalStudents += arr.length);
     const dStr = today.toISOString().split('T')[0];
-    if(db.records[dStr]) {
-        Object.values(db.records[dStr]).forEach(classRec => { todayAbsences += classRec.filter(s => s.attendance === 'غائب').length; });
-    }
+    if(db.records[dStr]) { Object.values(db.records[dStr]).forEach(classRec => { todayAbsences += classRec.filter(s => s.attendance === 'غائب').length; }); }
     document.getElementById('dashGrid').innerHTML = `<div class="dash-card blue"><h2>${totalStudents}</h2><p>إجمالي التلاميذ</p></div><div class="dash-card" style="background:var(--secondary);"><h2>${classesCount}</h2><p>الأقسام المسجلة</p></div><div class="dash-card red"><h2>${todayAbsences}</h2><p>غيابات اليوم</p></div>`;
 }
 
-/* ================== خريطة المراقبة ================== */
-function loadSeatingMap() {
-    const date = document.getElementById('seatingDate').value;
-    const cls = document.getElementById('seatingClassSelect').value;
-    const container = document.getElementById('classroomMap');
-    const msg = document.getElementById('seatingEmptyMsg');
-    const desksContainer = document.getElementById('desksContainer');
-    
-    if (!date || !cls || !db.students[cls] || db.students[cls].length === 0) {
-        container.style.display = 'none'; msg.style.display = 'block'; return;
-    }
-    container.style.display = 'block'; msg.style.display = 'none';
-    
-    const totalSeats = 48; const totalDesks = 24;
-    if (!db.seatingMaps[date]) db.seatingMaps[date] = {};
-    if (!db.seatingMaps[date][cls]) db.seatingMaps[date][cls] = [];
-    while (db.seatingMaps[date][cls].length < totalSeats) {
-        db.seatingMaps[date][cls].push({ student: "", isEmpty: false, phone: 0, warnings: 0 });
-    }
-    
-    const mapData = db.seatingMaps[date][cls];
-    desksContainer.innerHTML = '';
-    
-    let seatIndex = 0;
-    for (let d = 0; d < totalDesks; d++) {
-        let deskHtml = `<div class="desk">`;
-        for (let s = 0; s < 2; s++) {
-            const seat = mapData[seatIndex];
-            const emptyClass = seat.isEmpty ? 'empty' : '';
-            const phoneIcons = ['📱؟', '📱', '📵'];
-            const phoneColors = ['#7f8c8d', '#f39c12', '#e74c3c'];
-            
-            deskHtml += `
-            <div class="seat ${emptyClass}" id="seat_${seatIndex}">
-                ${seat.warnings > 0 ? `<div class="warning-badge" onclick="changeSeatProp(${seatIndex}, 'warn', -1)">${seat.warnings}</div>` : ''}
-                <select onchange="changeSeatProp(${seatIndex}, 'student', this.value)" class="seat-student-select" style="white-space: normal; text-overflow: ellipsis;">
-                    <option value="">-- مقعد --</option>
-                    ${generateSeatOptions(cls, seat.student, mapData)}
-                </select>
-                <div class="seat-actions">
-                    <button class="seat-btn" onclick="changeSeatProp(${seatIndex}, 'empty')" title="مقعد شاغر">🪑</button>
-                    <button class="seat-btn" style="color:${phoneColors[seat.phone]}" onclick="changeSeatProp(${seatIndex}, 'phone')" title="حالة الهاتف">${phoneIcons[seat.phone]}</button>
-                    <button class="seat-btn" onclick="changeSeatProp(${seatIndex}, 'warn', 1)" title="إضافة تنبيه/مخالفة">⚠️</button>
-                </div>
-            </div>`;
-            seatIndex++;
-        }
-        deskHtml += `</div>`;
-        desksContainer.innerHTML += deskHtml;
-    }
-}
-function generateSeatOptions(cls, currentStudent, mapData) {
-    const allStudents = db.students[cls];
-    const seatedStudents = mapData.map(s => s.student).filter(s => s !== "");
-    let options = '';
-    allStudents.forEach(s => {
-        if (s === currentStudent) options += `<option value="${s}" selected>${s}</option>`;
-        else if (!seatedStudents.includes(s)) options += `<option value="${s}">${s}</option>`;
-    });
-    return options;
-}
-function changeSeatProp(seatIndex, prop, val = null) {
-    const date = document.getElementById('seatingDate').value;
-    const cls = document.getElementById('seatingClassSelect').value;
-    const seat = db.seatingMaps[date][cls][seatIndex];
-    if (prop === 'student') { seat.student = val; if(val !== "") seat.isEmpty = false; } 
-    else if (prop === 'empty') { seat.isEmpty = !seat.isEmpty; if(seat.isEmpty) seat.student = ""; } 
-    else if (prop === 'phone') { seat.phone = (seat.phone + 1) % 3; } 
-    else if (prop === 'warn') { seat.warnings += val; if(seat.warnings < 0) seat.warnings = 0; }
-    saveToCloud(false, true); loadSeatingMap(); 
-}
-function saveSeatingMap() { saveToCloud(true); }
-
-
-/* ================== تتبع الأداء وبنك النقط والحالة ================== */
+/* ================== تتبع الأداء وتنبيه الإعداد المتكرر ================== */
 function updateBonus(cls, student, val) {
     if(!db.bonusPoints[cls]) db.bonusPoints[cls] = {};
     if(!db.bonusPoints[cls][student]) db.bonusPoints[cls][student] = 0;
@@ -321,9 +236,7 @@ function autoSaveTracking() {
     db.students[cls].forEach((student, i) => { 
         let prepVal = 'لم ينجز';
         const prepNode = document.querySelector(`input[name="prep_${i}"]:checked`);
-        if(!disablePrep && prepNode) {
-            prepVal = prepNode.value;
-        }
+        if(!disablePrep && prepNode) prepVal = prepNode.value;
         
         const attNode = document.querySelector(`input[name="att_${i}"]:checked`);
         let attVal = attNode ? attNode.value : 'حاضر';
@@ -347,13 +260,10 @@ function handleAttendanceChange(index) {
     const prepRadios = document.querySelectorAll(`input[name="prep_${index}"]`);
     if(prepRadios.length > 0) {
         const prepContainer = prepRadios[0].parentElement.parentElement; 
-        
         const date = document.getElementById('recordDate').value;
         const cls = document.getElementById('classSelect').value;
         let sessionType = 'normal';
-        if(db.sessionMeta && db.sessionMeta[date] && db.sessionMeta[date][cls]) {
-            sessionType = db.sessionMeta[date][cls];
-        }
+        if(db.sessionMeta && db.sessionMeta[date] && db.sessionMeta[date][cls]) sessionType = db.sessionMeta[date][cls];
 
         if (att === 'غائب' || sessionType !== 'normal') {
             prepContainer.classList.add('disabled-prep');
@@ -366,6 +276,29 @@ function handleAttendanceChange(index) {
         }
     }
     autoSaveTracking();
+}
+
+// دالة فحص التقصير المتكرر لـ 3 حصص
+function checkConsecutiveNoPrep(cls, student) {
+    const sortedDates = Object.keys(db.records).sort().reverse();
+    let consecutiveCount = 0;
+    for (let d of sortedDates) {
+        if (db.records[d][cls]) {
+            let sessionType = (db.sessionMeta && db.sessionMeta[d] && db.sessionMeta[d][cls]) ? db.sessionMeta[d][cls] : 'normal';
+            if (sessionType === 'normal') {
+                const sRec = db.records[d][cls].find(s => s.name === student);
+                if (sRec && sRec.attendance !== 'غائب') {
+                    if (sRec.preparation === 'لم ينجز') {
+                        consecutiveCount++;
+                        if (consecutiveCount >= 3) return true;
+                    } else {
+                        break; // انقطع التسلسل
+                    }
+                }
+            }
+        }
+    }
+    return false;
 }
 
 function loadStudents() {
@@ -397,10 +330,13 @@ function loadStudents() {
         if (saved) { const rec = saved.find(s => s.name === student); if (rec) { att = rec.attendance; prep = rec.preparation; } }
         let bonus = (db.bonusPoints[cls] && db.bonusPoints[cls][student]) ? db.bonusPoints[cls][student] : 0;
         let disabledClass = (att === 'غائب' || globalPrepDisabled) ? 'disabled-prep' : '';
+        
+        const hasAlert = checkConsecutiveNoPrep(cls, student);
 
         html += `<div class="student-row">
             <div class="student-name">
                 <span class="student-number">${index + 1}</span> ${student}
+                ${hasAlert ? `<span class="alert-tag">⚠️ تقصير متكرر (3 حصص)</span>` : ''}
                 <div style="margin-right:auto; display:flex; align-items:center; background:rgba(39, 174, 96, 0.1); padding:2px 8px; border-radius:15px; font-size:0.9rem;">
                     ⭐ نقط: <strong style="margin:0 5px; color:var(--accent); font-size:1.1rem;">${bonus}</strong>
                     <button style="background:var(--accent); color:white; border:none; border-radius:50%; width:25px; height:25px; margin:0 2px;" onclick="updateBonus('${cls}', '${student}', 1)">+</button>
@@ -414,9 +350,10 @@ function loadStudents() {
             </div>
             <div class="options-group ${disabledClass}"><strong>الإعداد:</strong>
                 <label><input type="radio" name="prep_${index}" value="لم ينجز" onchange="autoSaveTracking()" ${prep==='لم ينجز'?'checked':''}> لم ينجز</label>
-                <label><input type="radio" name="prep_${index}" value="إنجاز ضعيف" onchange="autoSaveTracking()" ${prep==='إنجاز ضعيف'?'checked':''}> إنجاز ضعيف</label>
-                <label><input type="radio" name="prep_${index}" value="إنجاز متوسط" onchange="autoSaveTracking()" ${prep==='إنجاز متوسط'?'checked':''}> إنجاز متوسط</label>
-                <label><input type="radio" name="prep_${index}" value="إنجاز جيد" onchange="autoSaveTracking()" ${prep==='إنجاز جيد'?'checked':''}> إنجاز جيد</label>
+                <label><input type="radio" name="prep_${index}" value="إنجاز ضعيف" onchange="autoSaveTracking()" ${prep==='إنجاز ضعيف'?'checked':''}> ضعيف</label>
+                <label><input type="radio" name="prep_${index}" value="إنجاز متوسط" onchange="autoSaveTracking()" ${prep==='إنجاز متوسط'?'checked':''}> متوسط</label>
+                <label><input type="radio" name="prep_${index}" value="إنجاز جيد" onchange="autoSaveTracking()" ${prep==='إنجاز جيد'?'checked':''}> جيد</label>
+                <label style="color:var(--accent); font-weight:bold;"><input type="radio" name="prep_${index}" value="إنجاز ممتاز" onchange="autoSaveTracking()" ${prep==='إنجاز ممتاز'?'checked':''}> ممتاز 🌟</label>
             </div></div>`;
     });
     
@@ -425,181 +362,311 @@ function loadStudents() {
 }
 function saveData() { autoSaveTracking(); showToast("تم تأكيد حفظ نتائج التتبع بنجاح!"); }
 
-/* ================== الملف الشامل ================== */
-function loadPortfolioStudents() {
-    const cls = document.getElementById('portClassSelect').value;
-    const select = document.getElementById('portStudentSelect');
-    const searchInput = document.getElementById('searchPortfolio');
-    document.getElementById('portfolioDisplay').style.display = 'none';
-    searchInput.value = '';
-    if(!cls) { select.style.display = 'none'; searchInput.style.display = 'none'; return; }
-    select.innerHTML = '<option value="">-- اختر التلميذ --</option>';
-    db.students[cls].forEach((s, i) => select.innerHTML += `<option value="${s}">${i+1} - ${s}</option>`);
-    select.style.display = 'block'; searchInput.style.display = 'block';
+/* ================== القرعة التفاعلية مع المؤقت واستبعاد التلاميذ ================== */
+function loadRandomizerData() { 
+    const catSelect = document.getElementById('randCatSelect'); 
+    const catList = document.getElementById('randCatList'); 
+    const currentVal = catSelect.value; 
+    catSelect.innerHTML = '<option value="">-- اختر مجموعة الموضوعات --</option>'; 
+    catList.innerHTML = ''; 
+    Object.keys(db.randomTopics).forEach(cat => { 
+        catSelect.innerHTML += `<option value="${cat}">${cat}</option>`; 
+        catList.innerHTML += `<li><span style="color:var(--text);">📁 ${cat} (${db.randomTopics[cat].length} موضوع)</span><button class="btn-danger" style="padding: 5px 10px; font-size: 0.8rem;" onclick="deleteTopicCategory('${cat}')">حذف</button></li>`; 
+    }); 
+    catSelect.value = currentVal; 
+}
+function addTopicCategory() { 
+    const catName = document.getElementById('newRandCatName').value.trim(); 
+    const file = document.getElementById('randFileInput').files[0]; 
+    if (!catName || !file) return alert("المرجو إدخال البيانات"); 
+    const reader = new FileReader(); 
+    reader.onload = function(e) { 
+        db.randomTopics[catName] = e.target.result.split('\n').map(l => l.trim()).filter(l => l.length > 0); 
+        document.getElementById('newRandCatName').value = ''; 
+        document.getElementById('randFileInput').value = ''; 
+        saveToCloud(true); loadRandomizerData(); 
+    }; 
+    reader.readAsText(file); 
+}
+function deleteTopicCategory(catName) { 
+    if(confirm(`تأكيد حذف "${catName}"؟`)) { delete db.randomTopics[catName]; saveToCloud(false); loadRandomizerData(); } 
 }
 
-function viewPortfolio() {
-    const cls = document.getElementById('portClassSelect').value;
-    const student = document.getElementById('portStudentSelect').value;
-    const display = document.getElementById('portfolioDisplay');
-    if(!cls || !student) { display.style.display = 'none'; return; }
+function resetExcludedStudents() {
+    excludedStudentsList = [];
+    showToast("تمت إعادة تعيين لائحة المستبعدين، الجميع متاح للقرعة الآن!");
+}
+
+function drawRandom(type) { 
+    const cls = document.getElementById('randClassSelect').value; 
+    const cat = document.getElementById('randCatSelect').value; 
+    const resDiv = document.getElementById('drawResult'); 
+    const shouldExclude = document.getElementById('excludePickedStudents').checked;
+
+    if ((type === 'both' || type === 'student') && (!cls || !db.students[cls] || db.students[cls].length === 0)) return alert("المرجو اختيار قسم."); 
+    if ((type === 'both' || type === 'topic') && (!cat || !db.randomTopics[cat] || db.randomTopics[cat].length === 0)) return alert("المرجو اختيار مجموعة."); 
     
-    let totalAbsences = 0; let totalLates = 0;
-    Object.values(db.records).forEach(dayRec => {
-        if(dayRec[cls]) {
-            const sRec = dayRec[cls].find(s => s.name === student);
-            if(sRec && sRec.attendance === 'غائب') totalAbsences++;
-            if(sRec && sRec.attendance === 'متأخر') totalLates++;
+    let availableStudents = db.students[cls];
+    if (shouldExclude) {
+        availableStudents = db.students[cls].filter(s => !excludedStudentsList.includes(s));
+        if (availableStudents.length === 0) {
+            alert("تم اختيار جميع تلاميذ هذا القسم! سيتم تصفير المستبعدين للبدء من جديد.");
+            excludedStudentsList = [];
+            availableStudents = db.students[cls];
         }
-    });
+    }
 
-    let bonus = (db.bonusPoints[cls] && db.bonusPoints[cls][student]) ? db.bonusPoints[cls][student] : 0;
-    let discHtml = '';
-    Object.values(db.disciplinary).forEach(log => { if(log.class === cls && log.student === student) discHtml += `<div class="note-item">📅 ${log.date} - إجراء مسجل</div>`; });
+    resDiv.style.display = 'block'; 
+    resDiv.innerHTML = '<h2 style="color: var(--text-muted);">⏳ جاري السحب...</h2>'; 
+    
+    setTimeout(() => { 
+        let pickedStudent = "";
+        let resultHtml = "";
+        if (type === 'both' || type === 'student') {
+            pickedStudent = availableStudents[Math.floor(Math.random() * availableStudents.length)];
+            if (shouldExclude) excludedStudentsList.push(pickedStudent);
+            resultHtml += `<h2 style="color: var(--primary);">👤 التلميذ: ${pickedStudent}</h2>`;
+            if (shouldExclude) resultHtml += `<small style="color:var(--text-muted)">المتبقون في القرعة: ${availableStudents.length - 1} تلميذ</small>`;
+        } 
+        if (type === 'both' || type === 'topic') {
+            resultHtml += `<h3 style="color: #e67e22;">🎯 الموضوع: ${db.randomTopics[cat][Math.floor(Math.random() * db.randomTopics[cat].length)]}</h3>`; 
+        }
+        resDiv.innerHTML = resultHtml; 
+    }, 600); 
+}
 
-    let html = `<h2 style="color:var(--title-color); border-bottom:2px solid var(--accent); padding-bottom:10px;">🎓 بطاقة التلميذ(ة): ${student}</h2>`;
-    html += `<div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;">
-        <div style="background:var(--danger); color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">🚫 غيابات: ${totalAbsences}</div>
-        <div style="background:#f39c12; color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">⏳ تأخرات: ${totalLates}</div>
-        <div style="background:var(--accent); color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">⭐ نقط تحفيزية: ${bonus}</div>
-    </div>`;
+// مؤقت التحدي
+function updateTimerDisplay() {
+    const min = Math.floor(timerSeconds / 60);
+    const sec = timerSeconds % 60;
+    document.getElementById('timerDisplay').innerText = `${min < 10 ? '0' : ''}${min}:${sec < 10 ? '0' : ''}${sec}`;
+}
+function setTimer(sec) {
+    pauseTimer();
+    timerSeconds = sec;
+    updateTimerDisplay();
+}
+function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+        if (timerSeconds > 0) {
+            timerSeconds--;
+            updateTimerDisplay();
+        } else {
+            pauseTimer();
+            // صوت تنبيه إلكتروني Web Audio
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, ctx.currentTime);
+                osc.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.8);
+            } catch(e){}
+            alert("⏰ انتهى الوقت المحدد للمداخلة!");
+        }
+    }, 1000);
+}
+function pauseTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+}
+function resetTimer() {
+    pauseTimer();
+    timerSeconds = 60;
+    updateTimerDisplay();
+}
 
-    if(discHtml !== '') html += `<h4 style="color:var(--danger);">⚖️ الإجراءات التأديبية:</h4>${discHtml}`;
-
-    html += `<h4 style="color:var(--title-color);">📝 الملاحظات السلوكية:</h4>`;
-    let hasNotes = false;
-    if (db.notes[cls] && db.notes[cls][student]) {
-        Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => {
-            const notes = db.notes[cls][student][d];
-            if(notes.length > 0) {
-                hasNotes = true;
-                const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة");
-                html += `<div class="note-item ${isPos ? 'positive':''}"><strong>${d}:</strong> ${notes.join('، ')}</div>`;
+/* ================== دفتر النصوص ومؤشر وتيرة الإنجاز ================== */
+function updateCurriculumStats(cls) {
+    let tTexts = 0, tLang = 0, tExpr = 0, tLit = 0;
+    if (cls && db.lessonLog) {
+        Object.keys(db.lessonLog).forEach(d => {
+            if (db.lessonLog[d][cls]) {
+                db.lessonLog[d][cls].forEach(log => {
+                    if (log.component === 'النصوص') tTexts++;
+                    else if (log.component === 'الدرس اللغوي') tLang++;
+                    else if (log.component === 'التعبير والإنشاء') tExpr++;
+                    else if (log.component === 'المؤلفات') tLit++;
+                });
             }
         });
     }
-    if(!hasNotes) html += `<p style="color:var(--text-muted);">لا توجد ملاحظات مسجلة.</p>`;
-    display.innerHTML = html; display.style.display = 'block';
+    document.getElementById('statTexts').innerText = tTexts;
+    document.getElementById('statLang').innerText = tLang;
+    document.getElementById('statExpr').innerText = tExpr;
+    document.getElementById('statLit').innerText = tLit;
+    document.getElementById('statTotal').innerText = (tTexts + tLang + tExpr + tLit);
 }
 
-/* ================== الملاحظات الخاصة والحذف ================== */
-function loadNoteStudents() {
-    const cls = document.getElementById('noteClassSelect').value;
-    const select = document.getElementById('noteStudentSelect');
-    const searchInput = document.getElementById('searchNotes');
-    
-    document.getElementById('noteCheckboxesArea').style.display = 'none';
-    document.getElementById('noteHistoryArea').style.display = 'none';
-    document.getElementById('classNotesArea').style.display = 'none';
-    searchInput.value = '';
-    
-    if (!cls || !db.students[cls]) { select.style.display = 'none'; searchInput.style.display = 'none'; return; }
-    
-    select.innerHTML = '<option value="">-- اختر التلميذ --</option>';
-    db.students[cls].forEach((s, i) => select.innerHTML += `<option value="${s}">${i+1} - ${s}</option>`);
-    select.style.display = 'block'; searchInput.style.display = 'block';
+function toggleCompFields() { 
+    const c = document.getElementById('compSelect').value; 
+    ['texts','lang','expr','lit'].forEach(x => document.getElementById('comp_'+x).style.display = (c.includes(x==='texts'?'النصوص':x==='lang'?'اللغوي':x==='expr'?'الإنشاء':'المؤلفات')) ? 'block' : 'none'); 
 }
 
-function loadStudentHistory() {
-    const date = document.getElementById('noteDate').value;
-    const cls = document.getElementById('noteClassSelect').value;
-    const student = document.getElementById('noteStudentSelect').value;
-    const cbArea = document.getElementById('noteCheckboxesArea');
-    document.getElementById('classNotesArea').style.display = 'none'; 
-    if (!student) { cbArea.style.display = 'none'; document.getElementById('noteHistoryArea').style.display = 'none'; return; }
+function saveLessonLog() { 
+    const date = document.getElementById('lessonDate').value; 
+    const cls = document.getElementById('lessonClassSelect').value; 
+    const comp = document.getElementById('compSelect').value; 
+    if (!date || !cls || !comp) return alert("المرجو إكمال الاختيارات."); 
     
-    document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]').forEach(cb => cb.checked = false);
-    if (db.notes[cls] && db.notes[cls][student] && db.notes[cls][student][date]) {
-        const todayNotes = db.notes[cls][student][date];
-        document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]').forEach(cb => { if (todayNotes.includes(cb.value)) cb.checked = true; });
-    }
+    let entry = { id: Date.now(), component: comp, details: {} }; 
+    if (comp === 'النصوص') { 
+        entry.details.title = document.getElementById('texts_title').value; 
+        entry.details.session1 = Array.from(document.querySelectorAll('input[name="texts_s1"]:checked')).map(cb => cb.value); 
+        entry.details.analysis = Array.from(document.querySelectorAll('input[name="texts_s2_analysis"]:checked')).map(cb => cb.value); 
+        entry.details.session2_end = Array.from(document.querySelectorAll('input[name="texts_s2_end"]:checked')).map(cb => cb.value); 
+    } else if (comp === 'الدرس اللغوي') { 
+        entry.details.title = document.getElementById('lang_title').value; 
+    } else if (comp === 'التعبير والإنشاء') { 
+        entry.details.title = document.getElementById('expr_title').value; 
+        entry.details.steps = Array.from(document.querySelectorAll('input[name="expr_steps"]:checked')).map(cb => cb.value); 
+    } else if (comp === 'المؤلفات') { 
+        entry.details.steps = Array.from(document.querySelectorAll('input[name="lit_steps"]:checked')).map(cb => cb.value); 
+        entry.details.content = document.getElementById('lit_content').value; 
+    } 
+    entry.details.pedagogicalNotes = document.getElementById('lessonPedagogicalNotes').value;
+
+    if (!db.lessonLog[date]) db.lessonLog[date] = {}; 
+    if (!db.lessonLog[date][cls]) db.lessonLog[date][cls] = []; 
+    db.lessonLog[date][cls].push(entry); 
     
-    cbArea.style.display = 'block';
-    const histDiv = document.getElementById('noteHistory');
-    histDiv.innerHTML = '';
-    let hasHistory = false;
-    
-    if (db.notes[cls] && db.notes[cls][student]) {
-        Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => {
-            const notes = db.notes[cls][student][d];
-            if (notes.length > 0) {
-                hasHistory = true;
-                const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة");
-                histDiv.innerHTML += `
-                <div class="note-item ${isPos ? 'positive' : ''}">
-                    <button class="btn-delete-note" title="حذف الملاحظة" onclick="deleteNoteRecord('${cls}', '${student}', '${d}')">🗑️</button>
-                    <strong style="margin-right: 25px; color:var(--title-color);">📅 ${d}</strong><br>
-                    <div style="margin-right: 25px; color:var(--text);">- ${notes.join('<br>- ')}</div>
-                </div>`;
-            }
-        });
-    }
-    document.getElementById('studentArchiveTitle').innerText = `أرشيف ملاحظات: ${student}`;
-    document.getElementById('noteHistoryArea').style.display = hasHistory ? 'block' : 'none';
+    document.querySelectorAll('#lessonLogTab input[type="text"], #lessonLogTab textarea').forEach(el => el.value = ''); 
+    document.querySelectorAll('#lessonLogTab input[type="checkbox"]').forEach(el => el.checked = false); 
+    document.getElementById('compSelect').value = ''; 
+    toggleCompFields(); 
+    saveToCloud(true); 
+    viewLessonLog(); 
 }
 
-function saveNotes() {
-    const date = document.getElementById('noteDate').value;
-    const cls = document.getElementById('noteClassSelect').value;
-    const student = document.getElementById('noteStudentSelect').value;
-    if (!date || !cls || !student) return alert("المرجو إكمال الاختيارات.");
-    const selectedNotes = Array.from(document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]:checked')).map(cb => cb.value);
-    if (!db.notes[cls]) db.notes[cls] = {};
-    if (!db.notes[cls][student]) db.notes[cls][student] = {};
-    db.notes[cls][student][date] = selectedNotes;
-    saveToCloud(true);
-    loadStudentHistory(); 
+function viewLessonLog() { 
+    const date = document.getElementById('lessonDate').value; 
+    const cls = document.getElementById('lessonClassSelect').value; 
+    const area = document.getElementById('lessonDisplayArea'); 
+    const display = document.getElementById('lessonLogDisplay'); 
+    updateCurriculumStats(cls);
+
+    if (!date || !cls || !db.lessonLog[date] || !db.lessonLog[date][cls] || db.lessonLog[date][cls].length === 0) { 
+        area.style.display = 'none'; return; 
+    } 
+    const logs = db.lessonLog[date][cls]; 
+    let html = ''; 
+    logs.forEach(log => { 
+        html += `<div class="log-entry"><button class="delete-log" onclick="deleteLessonLog(${log.id})">حذف</button><h4 style="color:var(--title-color);">📘 المكون: ${log.component}</h4>`; 
+        if (log.component === 'النصوص') { 
+            if(log.details.title) html += `<strong>العنوان:</strong> ${log.details.title}<br>`; 
+            if(log.details.session1 && log.details.session1.length > 0) html += `<strong>الحصة الأولى:</strong><ul><li>${log.details.session1.join('</li><li>')}</li></ul>`; 
+            if(log.details.analysis && log.details.analysis.length > 0) html += `<strong>الحصة الثانية (تحليل):</strong><ul><li>${log.details.analysis.join('</li><li>')}</li></ul>`; 
+            if(log.details.session2_end && log.details.session2_end.length > 0) html += `<strong>خواتيم:</strong><ul><li>${log.details.session2_end.join('</li><li>')}</li></ul>`; 
+        } else if (log.component === 'الدرس اللغوي') { 
+            html += `<strong>الظاهرة اللغوية:</strong> ${log.details.title || 'لم يحدد'}<br>`; 
+        } else if (log.component === 'التعبير والإنشاء') { 
+            if(log.details.title) html += `<strong>المهارة:</strong> ${log.details.title}<br>`; 
+            if(log.details.steps && log.details.steps.length > 0) html += `<strong>النشاط:</strong><ul><li>${log.details.steps.join('</li><li>')}</li></ul>`; 
+        } else if (log.component === 'المؤلفات') { 
+            if(log.details.steps && log.details.steps.length > 0) html += `<strong>القراءة:</strong><ul><li>${log.details.steps.join('</li><li>')}</li></ul>`; 
+            if(log.details.content) html += `<strong>المحتوى المنجز:</strong><p>${log.details.content}</p>`; 
+        } 
+        if(log.details.pedagogicalNotes) {
+            html += `<div style="margin-top:8px; padding:6px; background:#fff3cd; color:#856404; border-radius:4px; font-size:0.9rem;">📌 <strong>ملاحظات الحصة القادمة:</strong> ${log.details.pedagogicalNotes}</div>`;
+        }
+        html += `</div>`; 
+    }); 
+    display.innerHTML = html; area.style.display = 'block'; 
+}
+function deleteLessonLog(id) { 
+    if(!confirm("حذف هذا السجل؟")) return; 
+    const date = document.getElementById('lessonDate').value; 
+    const cls = document.getElementById('lessonClassSelect').value; 
+    db.lessonLog[date][cls] = db.lessonLog[date][cls].filter(log => log.id !== id); 
+    saveToCloud(false); viewLessonLog(); 
 }
 
-function deleteNoteRecord(cls, student, date) {
-    if(confirm(`هل أنت متأكد من حذف الملاحظات المسجلة بتاريخ ${date}؟`)) {
-        delete db.notes[cls][student][date];
-        saveToCloud(false, true);
-        showToast("تم حذف الملاحظة بنجاح");
-        if(document.getElementById('classNotesArea').style.display === 'block') viewClassNotes();
-        else loadStudentHistory();
-    }
+/* ================== خريطة الجلوس والطباعة ================== */
+function loadSeatingMap() { 
+    const date = document.getElementById('seatingDate').value; 
+    const cls = document.getElementById('seatingClassSelect').value; 
+    const container = document.getElementById('classroomMap'); 
+    const msg = document.getElementById('seatingEmptyMsg'); 
+    const desksContainer = document.getElementById('desksContainer'); 
+    if (!date || !cls || !db.students[cls] || db.students[cls].length === 0) { 
+        container.style.display = 'none'; msg.style.display = 'block'; return; 
+    } 
+    container.style.display = 'block'; msg.style.display = 'none'; 
+    const totalSeats = 48; const totalDesks = 24; 
+    if (!db.seatingMaps[date]) db.seatingMaps[date] = {}; 
+    if (!db.seatingMaps[date][cls]) { db.seatingMaps[date][cls] = []; } 
+    while (db.seatingMaps[date][cls].length < totalSeats) { 
+        db.seatingMaps[date][cls].push({ student: "", isEmpty: false, phone: 0, warnings: 0 }); 
+    } 
+    const mapData = db.seatingMaps[date][cls]; 
+    desksContainer.innerHTML = ''; 
+    let seatIndex = 0; 
+    for (let d = 0; d < totalDesks; d++) { 
+        let deskHtml = `<div class="desk">`; 
+        for (let s = 0; s < 2; s++) { 
+            const seat = mapData[seatIndex]; 
+            const emptyClass = seat.isEmpty ? 'empty' : ''; 
+            const phoneIcons = ['📱؟', '📱', '📵']; 
+            const phoneColors = ['#7f8c8d', '#f39c12', '#e74c3c']; 
+            deskHtml += `
+            <div class="seat ${emptyClass}" id="seat_${seatIndex}">
+                ${seat.warnings > 0 ? `<div class="warning-badge" onclick="changeSeatProp(${seatIndex}, 'warn', -1)">${seat.warnings}</div>` : ''}
+                <select onchange="changeSeatProp(${seatIndex}, 'student', this.value)" class="seat-student-select">
+                    <option value="">-- مقعد --</option>
+                    ${generateSeatOptions(cls, seat.student, mapData)}
+                </select>
+                <div class="seat-actions">
+                    <button class="seat-btn" onclick="changeSeatProp(${seatIndex}, 'empty')" title="مقعد شاغر">🪑</button>
+                    <button class="seat-btn" style="color:${phoneColors[seat.phone]}" onclick="changeSeatProp(${seatIndex}, 'phone')" title="حالة الهاتف">${phoneIcons[seat.phone]}</button>
+                    <button class="seat-btn" onclick="changeSeatProp(${seatIndex}, 'warn', 1)" title="إضافة تنبيه/مخالفة">⚠️</button>
+                </div>
+            </div>`; 
+            seatIndex++; 
+        } 
+        deskHtml += `</div>`; 
+        desksContainer.innerHTML += deskHtml; 
+    } 
 }
+function generateSeatOptions(cls, currentStudent, mapData) { 
+    const allStudents = db.students[cls]; 
+    const seatedStudents = mapData.map(s => s.student).filter(s => s !== ""); 
+    let options = ''; 
+    allStudents.forEach(s => { 
+        if (s === currentStudent) { options += `<option value="${s}" selected>${s}</option>`; } 
+        else if (!seatedStudents.includes(s)) { options += `<option value="${s}">${s}</option>`; } 
+    }); 
+    return options; 
+}
+function changeSeatProp(seatIndex, prop, val = null) { 
+    const date = document.getElementById('seatingDate').value; 
+    const cls = document.getElementById('seatingClassSelect').value; 
+    const seat = db.seatingMaps[date][cls][seatIndex]; 
+    if (prop === 'student') { seat.student = val; if(val !== "") seat.isEmpty = false; } 
+    else if (prop === 'empty') { seat.isEmpty = !seat.isEmpty; if(seat.isEmpty) seat.student = ""; } 
+    else if (prop === 'phone') { seat.phone = (seat.phone + 1) % 3; } 
+    else if (prop === 'warn') { seat.warnings += val; if(seat.warnings < 0) seat.warnings = 0; } 
+    saveToCloud(false, true); loadSeatingMap(); 
+}
+function saveSeatingMap() { saveToCloud(true); }
 
-function viewClassNotes() {
-    const cls = document.getElementById('noteClassSelect').value;
-    const classArea = document.getElementById('classNotesArea');
-    const classDiv = document.getElementById('classNotesDisplay');
+function printSeatingMap() {
+    const cls = document.getElementById('seatingClassSelect').value;
+    const date = document.getElementById('seatingDate').value;
     if (!cls) return alert("المرجو اختيار القسم أولاً.");
-    classDiv.innerHTML = '';
-    let hasClassNotes = false;
-    
-    if (db.notes[cls]) {
-        for (let student in db.notes[cls]) {
-            let studentHtml = `<div style="background: rgba(128,128,128,0.05); padding: 10px; border-radius: 5px; margin-bottom: 10px; border-right: 4px solid var(--primary);">`;
-            studentHtml += `<h4 style="margin: 0 0 10px 0; color: var(--title-color);">👤 ${student}</h4>`;
-            let hasStudentNotes = false;
-            
-            Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => {
-                const notes = db.notes[cls][student][d];
-                if (notes.length > 0) {
-                    hasClassNotes = true; hasStudentNotes = true;
-                    const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة");
-                    studentHtml += `
-                    <div class="note-item ${isPos ? 'positive' : ''}" style="margin-left: 10px; margin-right: 10px;">
-                        <button class="btn-delete-note" title="حذف الملاحظة" onclick="deleteNoteRecord('${cls}', '${student}', '${d}')">🗑️</button>
-                        <strong style="margin-right: 25px; color:var(--title-color);">📅 ${d}</strong><br>
-                        <div style="margin-right: 25px; color:var(--text);">- ${notes.join('<br>- ')}</div>
-                    </div>`;
-                }
-            });
-            studentHtml += `</div>`;
-            if (hasStudentNotes) classDiv.innerHTML += studentHtml;
-        }
-    }
-    if (!hasClassNotes) classDiv.innerHTML = '<p style="text-align: center; color: var(--text-muted);">لا توجد ملاحظات مسجلة لتلاميذ هذا القسم.</p>';
-    classArea.style.display = 'block';
-    document.getElementById('noteCheckboxesArea').style.display = 'none';
-    document.getElementById('noteHistoryArea').style.display = 'none';
-    document.getElementById('noteStudentSelect').value = ""; 
+    const printArea = document.getElementById('printArea');
+    printArea.innerHTML = `
+        <div style="text-align:center; padding:10px; border-bottom:2px solid #333; margin-bottom:20px;">
+            <h2>خريطة حراسة الامتحان والمراقبة</h2>
+            <p><strong>القسم:</strong> ${cls} | <strong>التاريخ:</strong> ${date}</p>
+        </div>
+        ${document.getElementById('classroomMap').outerHTML}
+    `;
+    window.print();
 }
 
-/* ================== الفروض المصغرة وتصحيح الدفاتر ================== */
+/* ================== الفروض وتصحيح الدفاتر ================== */
 function loadMiniExams() {
     const date = document.getElementById('miniExamsDate').value;
     const cls = document.getElementById('miniExamsClassSelect').value;
@@ -623,9 +690,7 @@ function loadMiniExams() {
             let grade = '', status = 'دفتر أنيق مرتب';
             if (val && val.includes('|')) {
                 [grade, status] = val.split('|').map(s => s.trim());
-            } else if (val) {
-                status = val;
-            }
+            } else if (val) { status = val; }
             controlsHtml = `
                 <div style="display:flex; gap:10px; align-items:center; width:100%;">
                     <input type="number" id="mx_grade_${index}" value="${grade}" min="1" max="10" step="0.5" placeholder="نقطة /10" style="width: 100px; padding: 8px;">
@@ -649,9 +714,7 @@ function loadMiniExams() {
         html += `
             <div class="student-row">
                 <div class="student-name"><span class="student-number">${index + 1}</span> ${student}</div>
-                <div class="options-group">
-                    ${controlsHtml}
-                </div>
+                <div class="options-group">${controlsHtml}</div>
             </div>`;
     });
     
@@ -685,65 +748,32 @@ function saveMiniExams() {
 }
 
 /* ================== المراقبة المستمرة ================== */
-function loadGrades() {
-    const date = document.getElementById('gradesDate').value;
-    const cls = document.getElementById('gradesClassSelect').value;
-    const list = document.getElementById('gradesList');
-    const actions = document.getElementById('gradesActions');
-    document.getElementById('searchGrades').value = '';
-    list.innerHTML = '';
-    
+function loadGrades() { 
+    const date = document.getElementById('gradesDate').value; 
+    const cls = document.getElementById('gradesClassSelect').value; 
+    const list = document.getElementById('gradesList'); 
+    const actions = document.getElementById('gradesActions'); 
+    document.getElementById('searchGrades').value = ''; 
+    list.innerHTML = ''; 
     if (!cls || !db.students[cls] || db.students[cls].length === 0) { 
         actions.style.display = 'none'; 
         list.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 20px;">المرجو اختيار التاريخ والقسم.</p>'; 
         return; 
-    }
-    
-    actions.style.display = 'flex';
-    const saved = (db.grades[date] && db.grades[date][cls]) ? db.grades[date][cls] : {};
-    
-    let html = '';
-    db.students[cls].forEach((student, index) => {
-        const stdData = saved[student] || { e1: '', e2: '', act: '', avg: '-' };
-        const bonus = (db.bonusPoints[cls] && db.bonusPoints[cls][student]) ? db.bonusPoints[cls][student] : 0;
-        
-        let bgStyle = "background: var(--secondary); color:white;";
-        let numAvg = parseFloat(stdData.avg);
-        if (!isNaN(numAvg)) {
-            bgStyle = numAvg < 10 ? "background: var(--danger); color: white;" : "background: var(--accent); color: white;";
-        }
-        
-        html += `
-        <div class="student-row">
-            <div class="student-name">
-                ${index + 1}- ${student} 
-                <span style="font-size:0.8rem; background:rgba(241, 196, 15, 0.2); color:var(--text); padding:2px 5px; border-radius:3px;">بونص: +${bonus}</span>
-            </div>
-            <div class="grades-grid">
-                <div>
-                    <label>الفرض الأول</label>
-                    <input type="number" id="e1_${index}" value="${stdData.e1}" min="0" max="20" step="0.25" oninput="calcAvg(${index})">
-                </div>
-                <div>
-                    <label>الفرض الثاني</label>
-                    <input type="number" id="e2_${index}" value="${stdData.e2}" min="0" max="20" step="0.25" oninput="calcAvg(${index})">
-                </div>
-                <div>
-                    <label>الأنشطة</label>
-                    <input type="number" id="act_${index}" value="${stdData.act}" min="0" max="20" step="0.25" oninput="calcAvg(${index})">
-                </div>
-                <div>
-                    <label>المعدل العام</label>
-                    <div class="avg-box" id="avg_${index}" style="${bgStyle}">${stdData.avg}</div>
-                </div>
-            </div>
-        </div>`;
-    });
-    
-    html += `<button class="btn-primary" style="width: 100%; padding: 15px; font-size: 1.1rem; margin-top: 10px;" onclick="saveGrades()">💾 حفظ نتائج المراقبة المستمرة</button>`;
-    list.innerHTML = html;
+    } 
+    actions.style.display = 'flex'; 
+    const saved = (db.grades[date] && db.grades[date][cls]) ? db.grades[date][cls] : {}; 
+    let html = ''; 
+    db.students[cls].forEach((student, index) => { 
+        const stdData = saved[student] || { e1: '', e2: '', act: '', avg: '-' }; 
+        const bonus = (db.bonusPoints[cls] && db.bonusPoints[cls][student]) ? db.bonusPoints[cls][student] : 0; 
+        let bgStyle = "background: var(--secondary); color:white;"; 
+        let numAvg = parseFloat(stdData.avg); 
+        if (!isNaN(numAvg)) { bgStyle = numAvg < 10 ? "background: var(--danger); color: white;" : "background: var(--accent); color: white;"; } 
+        html += `<div class="student-row"><div class="student-name">${index + 1}- ${student} <span style="font-size:0.8rem; background:rgba(241, 196, 15, 0.2); color:var(--text); padding:2px 5px; border-radius:3px;">بونص: +${bonus}</span></div><div class="grades-grid"><div><label>الفرض الأول</label><input type="number" id="e1_${index}" value="${stdData.e1}" min="0" max="20" step="0.25" oninput="calcAvg(${index})"></div><div><label>الفرض الثاني</label><input type="number" id="e2_${index}" value="${stdData.e2}" min="0" max="20" step="0.25" oninput="calcAvg(${index})"></div><div><label>الأنشطة</label><input type="number" id="act_${index}" value="${stdData.act}" min="0" max="20" step="0.25" oninput="calcAvg(${index})"></div><div><label>المعدل العام</label><div class="avg-box" id="avg_${index}" style="${bgStyle}">${stdData.avg}</div></div></div></div>`; 
+    }); 
+    html += `<button class="btn-primary" style="width: 100%; padding: 15px; font-size: 1.1rem; margin-top: 10px;" onclick="saveGrades()">💾 حفظ نتائج المراقبة المستمرة</button>`; 
+    list.innerHTML = html; 
 }
-
 function calcAvg(index) { 
     const e1 = parseFloat(document.getElementById(`e1_${index}`).value) || 0; 
     const e2 = parseFloat(document.getElementById(`e2_${index}`).value) || 0; 
@@ -753,15 +783,12 @@ function calcAvg(index) {
     box.innerText = avg.toFixed(2); 
     box.style.background = avg < 10 ? 'var(--danger)' : 'var(--accent)'; 
 }
-
 function saveGrades() { 
     const date = document.getElementById('gradesDate').value; 
     const cls = document.getElementById('gradesClassSelect').value; 
     if (!date || !cls) return alert("المرجو اختيار التاريخ والقسم."); 
-    
     if (!db.grades[date]) db.grades[date] = {}; 
     db.grades[date][cls] = {}; 
-    
     db.students[cls].forEach((student, index) => { 
         db.grades[date][cls][student] = { 
             e1: document.getElementById(`e1_${index}`).value, 
@@ -772,45 +799,64 @@ function saveGrades() {
     }); 
     saveToCloud(true); 
 }
-
 function shareGrades(type) { 
-    const date = document.getElementById('gradesDate').value;
-    const cls = document.getElementById('gradesClassSelect').value;
-    if (!db.grades[date] || !db.grades[date][cls]) return alert("المرجو حفظ النقط أولاً.");
-    const data = db.grades[date][cls];
-    let txt = `*لائحة المراقبة المستمرة*\n*القسم:* ${cls}\n*التاريخ:* ${date}\n\n`;
-    let csvContent = "\uFEFFالرقم,الاسم الكامل,الفرض الأول,الفرض الثاني,الأنشطة المندمجة,المعدل العام\n";
-    db.students[cls].forEach((student, index) => {
-        const d = data[student];
-        txt += `${index+1}- ${student}: ${d.avg}\n`;
-        csvContent += `${index+1},${student},${d.e1},${d.e2},${d.act},${d.avg}\n`;
-    });
-    if (type === 'whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
-    else if (type === 'telegram') window.open(`https://t.me/share/url?url=${encodeURIComponent(' ')}&text=${encodeURIComponent(txt)}`, '_blank');
-    else if (type === 'excel') {
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement("a"); link.href = URL.createObjectURL(blob);
-        link.download = `نقط_${cls}_${date}.csv`; link.click();
-    }
+    const date = document.getElementById('gradesDate').value; 
+    const cls = document.getElementById('gradesClassSelect').value; 
+    if (!db.grades[date] || !db.grades[date][cls]) return alert("المرجو حفظ النقط أولاً."); 
+    const data = db.grades[date][cls]; 
+    let txt = `*لائحة المراقبة المستمرة*\n*القسم:* ${cls}\n*التاريخ:* ${date}\n\n`; 
+    let csvContent = "\uFEFFالرقم,الاسم الكامل,الفرض الأول,الفرض الثاني,الأنشطة المندمجة,المعدل العام\n"; 
+    db.students[cls].forEach((student, index) => { 
+        const d = data[student]; 
+        txt += `${index+1}- ${student}: ${d.avg}\n`; 
+        csvContent += `${index+1},${student},${d.e1},${d.e2},${d.act},${d.avg}\n`; 
+    }); 
+    if (type === 'whatsapp') window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank'); 
+    else if (type === 'excel') { 
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }); 
+        const link = document.createElement("a"); link.href = URL.createObjectURL(blob); 
+        link.download = `نقط_${cls}_${date}.csv`; link.click(); 
+    } 
 }
 
-/* ================== التقارير الشاملة ================== */
+/* ================== محرك التقارير ومحول مسار الآلي ================== */
 function toggleReportInputs() {
     const rType = document.getElementById('reportTypeSelect').value;
     const tFrame = document.getElementById('reportTimeframeSelect').value;
     const tfSelect = document.getElementById('reportTimeframeSelect');
     const dInput = document.getElementById('reportDate');
+    const wInput = document.getElementById('reportWeek');
     const mInput = document.getElementById('reportMonth');
 
     if (rType === 'tracking' || rType === 'miniExams') {
         tfSelect.style.display = 'block';
-        if (tFrame === 'daily') { dInput.style.display = 'block'; mInput.style.display = 'none'; } 
-        else if (tFrame === 'monthly') { dInput.style.display = 'none'; mInput.style.display = 'block'; } 
-        else { dInput.style.display = 'none'; mInput.style.display = 'none'; }
+        dInput.style.display = (tFrame === 'daily') ? 'block' : 'none';
+        wInput.style.display = (tFrame === 'weekly') ? 'block' : 'none';
+        mInput.style.display = (tFrame === 'monthly') ? 'block' : 'none';
     } else {
-        tfSelect.style.display = 'none'; dInput.style.display = 'none'; mInput.style.display = 'none';
+        tfSelect.style.display = 'none';
+        dInput.style.display = 'none';
+        wInput.style.display = 'none';
+        mInput.style.display = 'none';
     }
     viewReport(); 
+}
+
+// دالة لمعرفة هل التاريخ يقع ضمن الأسبوع المختار
+function isDateInWeek(dateStr, weekStr) {
+    if (!weekStr) return false;
+    const [year, weekNum] = weekStr.split('-W').map(Number);
+    const d = new Date(dateStr);
+    const target = new Date(d.valueOf());
+    const dayNr = (d.getDay() + 6) % 7;
+    target.setDate(target.getDate() - dayNr + 3);
+    const firstThursday = target.valueOf();
+    target.setMonth(0, 1);
+    if (target.getDay() !== 4) {
+        target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
+    }
+    const currentWeekNum = 1 + Math.ceil((firstThursday - target) / 604800000);
+    return d.getFullYear() === year && currentWeekNum === weekNum;
 }
 
 function viewReport() {
@@ -821,8 +867,9 @@ function viewReport() {
     const actions = document.getElementById('reportActions');
 
     if (!selClass || !reportType) { display.style.display = 'none'; actions.style.display = 'none'; return; }
-    display.innerHTML = ''; currentReportText = '';
+    display.innerHTML = ''; currentReportText = ''; currentReportTableData = [];
 
+    // ----------- 1. تقارير تتبع الإعداد ومحول نقط مسار (20/20) -----------
     if (reportType === 'tracking') {
         let datesToProcess = [];
         let reportTitle = "";
@@ -831,13 +878,17 @@ function viewReport() {
             const date = document.getElementById('reportDate').value;
             if(date && db.records[date] && db.records[date][selClass]) datesToProcess.push(date);
             reportTitle = `تتبع الحضور والإعداد: ${selClass} (${date})`;
+        } else if (tFrame === 'weekly') {
+            const week = document.getElementById('reportWeek').value;
+            if(week) Object.keys(db.records).forEach(d => { if(isDateInWeek(d, week) && db.records[d][selClass]) datesToProcess.push(d); });
+            reportTitle = `التقرير الأسبوعي: ${selClass} (${week})`;
         } else if (tFrame === 'monthly') {
             const month = document.getElementById('reportMonth').value;
             if(month) Object.keys(db.records).forEach(d => { if(d.startsWith(month) && db.records[d][selClass]) datesToProcess.push(d); });
-            reportTitle = `التقرير الشهري (حضور وإعداد): ${selClass} (${month})`;
+            reportTitle = `التقرير الشهري: ${selClass} (${month})`;
         } else {
             Object.keys(db.records).forEach(d => { if(db.records[d][selClass]) datesToProcess.push(d); });
-            reportTitle = `التقرير الشامل (حضور وإعداد): ${selClass}`;
+            reportTitle = `التقرير الشامل للموسم الدراسي: ${selClass}`;
         }
 
         if (datesToProcess.length === 0) { 
@@ -852,6 +903,7 @@ function viewReport() {
             if(db.sessionMeta && db.sessionMeta[date] && db.sessionMeta[date][selClass]) sessionType = db.sessionMeta[date][selClass];
 
             const formatName = s => `(${s.number || (db.students[selClass].indexOf(s.name) + 1)}) ${s.name}`;
+            const prepExcellent = records.filter(s => s.preparation === "إنجاز ممتاز" && s.attendance !== "غائب").map(formatName);
             const prepGood = records.filter(s => s.preparation === "إنجاز جيد" && s.attendance !== "غائب").map(formatName);
             const prepMed = records.filter(s => s.preparation === "إنجاز متوسط" && s.attendance !== "غائب").map(formatName);
             const prepWeak = records.filter(s => s.preparation === "إنجاز ضعيف" && s.attendance !== "غائب").map(formatName);
@@ -863,11 +915,12 @@ function viewReport() {
             let txt = `*${reportTitle}*\n\n`;
 
             if (sessionType === 'normal') {
-                html += `<li><strong>إنجاز جيد (${prepGood.length}):</strong> ${prepGood.join('، ') || '-'}</li>`;
-                html += `<li><strong>إنجاز متوسط (${prepMed.length}):</strong> ${prepMed.join('، ') || '-'}</li>`;
-                html += `<li><strong>إنجاز ضعيف (${prepWeak.length}):</strong> ${prepWeak.join('، ') || '-'}</li></ul>`;
-                html += `<strong style="color:var(--danger);">❌ لم ينجزوا (${noPrep.length}):</strong><br> <span style="color:var(--text);">${noPrep.join('، ') || '-'}</span><br><br>`;
-                txt += `*المنجزون للإعداد:*\n- جيد: ${prepGood.join('، ') || '-'}\n- متوسط: ${prepMed.join('، ') || '-'}\n- ضعيف: ${prepWeak.join('، ') || '-'}\n\n*لم ينجزوا:*\n${noPrep.join('، ') || 'لا يوجد'}\n\n`;
+                html += `<li><strong>إنجاز ممتاز 🌟 (10 ن) (${prepExcellent.length}):</strong> ${prepExcellent.join('، ') || '-'}</li>`;
+                html += `<li><strong>إنجاز جيد (8 ن) (${prepGood.length}):</strong> ${prepGood.join('، ') || '-'}</li>`;
+                html += `<li><strong>إنجاز متوسط (6 ن) (${prepMed.length}):</strong> ${prepMed.join('، ') || '-'}</li>`;
+                html += `<li><strong>إنجاز ضعيف (4 ن) (${prepWeak.length}):</strong> ${prepWeak.join('، ') || '-'}</li></ul>`;
+                html += `<strong style="color:var(--danger);">❌ لم ينجزوا (0 ن) (${noPrep.length}):</strong><br> <span style="color:var(--text);">${noPrep.join('، ') || '-'}</span><br><br>`;
+                txt += `*المنجزون للإعداد:*\n- ممتاز: ${prepExcellent.join('، ') || '-'}\n- جيد: ${prepGood.join('، ') || '-'}\n- متوسط: ${prepMed.join('، ') || '-'}\n- ضعيف: ${prepWeak.join('، ') || '-'}\n\n*لم ينجزوا:*\n${noPrep.join('، ') || 'لا يوجد'}\n\n`;
             } else if (sessionType === 'no_prep') {
                 html += `</ul><p style="color:var(--secondary); background: rgba(0,0,0,0.05); padding:10px; border-radius:5px;">ℹ️ لم يتم تكليف التلاميذ بواجبات لينجزوها في هذه الحصة.</p>`;
                 txt += `ℹ️ لم يتم تكليف التلاميذ بواجبات لينجزوها في هذه الحصة.\n\n`;
@@ -882,12 +935,14 @@ function viewReport() {
 
             display.innerHTML = html; currentReportText = txt;
         } else {
+            // التقارير التجميعية (أسبوعي / شهري / شامل) مع محول نقط مسار الآلي
             let stats = {};
-            db.students[selClass].forEach(s => { stats[s] = { present:0, late:0, absent:0, good:0, med:0, weak:0, noPrep:0 }; });
+            let normalSessionsCount = 0;
+            db.students[selClass].forEach(s => { stats[s] = { present:0, late:0, absent:0, excellent:0, good:0, med:0, weak:0, noPrep:0, totalPoints:0 }; });
 
             datesToProcess.forEach(d => {
-                let sessionType = 'normal';
-                if(db.sessionMeta && db.sessionMeta[d] && db.sessionMeta[d][selClass]) sessionType = db.sessionMeta[d][selClass];
+                let sessionType = (db.sessionMeta && db.sessionMeta[d] && db.sessionMeta[d][selClass]) ? db.sessionMeta[d][selClass] : 'normal';
+                if (sessionType === 'normal') normalSessionsCount++;
                 
                 db.records[d][selClass].forEach(rec => {
                     const sName = rec.name;
@@ -897,41 +952,62 @@ function viewReport() {
                         if(rec.attendance === 'غائب') stats[sName].absent++;
 
                         if(sessionType === 'normal' && rec.attendance !== 'غائب') {
-                            if(rec.preparation === 'إنجاز جيد') stats[sName].good++;
-                            if(rec.preparation === 'إنجاز متوسط') stats[sName].med++;
-                            if(rec.preparation === 'إنجاز ضعيف') stats[sName].weak++;
-                            if(rec.preparation === 'لم ينجز') stats[sName].noPrep++;
+                            if(rec.preparation === 'إنجاز ممتاز') { stats[sName].excellent++; stats[sName].totalPoints += 10; }
+                            else if(rec.preparation === 'إنجاز جيد') { stats[sName].good++; stats[sName].totalPoints += 8; }
+                            else if(rec.preparation === 'إنجاز متوسط') { stats[sName].med++; stats[sName].totalPoints += 6; }
+                            else if(rec.preparation === 'إنجاز ضعيف') { stats[sName].weak++; stats[sName].totalPoints += 4; }
+                            else if(rec.preparation === 'لم ينجز') { stats[sName].noPrep++; }
                         }
                     }
                 });
             });
 
             let html = `<h4 style="color:var(--title-color); margin-bottom:15px;">📊 ${reportTitle}</h4>`;
-            html += `<div style="overflow-x:auto;"><table style="width:100%; border-collapse: collapse; color:var(--text); text-align:center; font-size:0.9rem;">`;
+            html += `<p style="font-size:0.85rem; color:var(--text-muted)">💡 <strong>محول مسار الآلي (20/20):</strong> يعتمد على معدل الإعداد مضروباً في 2 + نقط البونص، مع خصم نصف نقطة عن كل غياب غير مبرر.</p>`;
+            html += `<div style="overflow-x:auto;"><table style="width:100%; border-collapse: collapse; color:var(--text); text-align:center; font-size:0.85rem;">`;
             html += `<tr style="background:var(--primary); color:white;">
                         <th style="padding:10px; border:1px solid var(--border);">التلميذ</th>
-                        <th style="padding:10px; border:1px solid var(--border);">غائب</th>
-                        <th style="padding:10px; border:1px solid var(--border);">تأخر</th>
+                        <th style="padding:10px; border:1px solid var(--border);" title="غياب">غ</th>
+                        <th style="padding:10px; border:1px solid var(--border);" title="تأخر">ت</th>
+                        <th style="padding:10px; border:1px solid var(--border); background:#8e44ad;">ممتاز</th>
                         <th style="padding:10px; border:1px solid var(--border); background:var(--accent);">جيد</th>
                         <th style="padding:10px; border:1px solid var(--border); background:#f39c12;">متوسط</th>
                         <th style="padding:10px; border:1px solid var(--border); background:#e67e22;">ضعيف</th>
-                        <th style="padding:10px; border:1px solid var(--border); background:var(--danger);">لم ينجز</th>
+                        <th style="padding:10px; border:1px solid var(--border); background:var(--danger);">بدون</th>
+                        <th style="padding:10px; border:1px solid var(--border);">⭐ بونص</th>
+                        <th style="padding:10px; border:1px solid var(--border); background:#27ae60; font-size:1rem; font-weight:bold;">نقطة الأنشطة لمسار (20/20)</th>
                      </tr>`;
             
             let txt = `*${reportTitle}*\n\n`;
+            currentReportTableData = [["الرقم", "اسم التلميذ", "غياب", "تأخر", "ممتاز", "جيد", "متوسط", "ضعيف", "لم ينجز", "بونص", "نقطة الأنشطة مسار (20)"]];
 
             db.students[selClass].forEach((s, idx) => {
                 const st = stats[s];
+                const bonus = (db.bonusPoints[selClass] && db.bonusPoints[selClass][s]) ? db.bonusPoints[selClass][s] : 0;
+                
+                // حساب نقطة مسار (من 20)
+                let maxPossible = normalSessionsCount * 10;
+                let rawGrade = maxPossible > 0 ? (st.totalPoints / maxPossible) * 20 : 10;
+                let finalMassarGrade = rawGrade + bonus - (st.absent * 0.5);
+                if (finalMassarGrade > 20) finalMassarGrade = 20;
+                if (finalMassarGrade < 0) finalMassarGrade = 0;
+                finalMassarGrade = finalMassarGrade.toFixed(2);
+
                 html += `<tr>
                     <td style="padding:8px; border:1px solid var(--border); font-weight:bold; text-align:right;">${idx+1}- ${s}</td>
                     <td style="padding:8px; border:1px solid var(--border); color:var(--danger); font-weight:bold;">${st.absent}</td>
                     <td style="padding:8px; border:1px solid var(--border); color:#f39c12;">${st.late}</td>
-                    <td style="padding:8px; border:1px solid var(--border); color:var(--accent); font-weight:bold;">${st.good}</td>
+                    <td style="padding:8px; border:1px solid var(--border); color:#8e44ad; font-weight:bold;">${st.excellent}</td>
+                    <td style="padding:8px; border:1px solid var(--border); color:var(--accent);">${st.good}</td>
                     <td style="padding:8px; border:1px solid var(--border);">${st.med}</td>
                     <td style="padding:8px; border:1px solid var(--border);">${st.weak}</td>
                     <td style="padding:8px; border:1px solid var(--border); color:var(--danger);">${st.noPrep}</td>
+                    <td style="padding:8px; border:1px solid var(--border); font-weight:bold;">+${bonus}</td>
+                    <td style="padding:8px; border:1px solid var(--border); font-weight:bold; font-size:1.15rem; color:#27ae60;">${finalMassarGrade}</td>
                 </tr>`;
-                txt += `${idx+1}- ${s} | غياب:${st.absent} | تأخر:${st.late} | جيد:${st.good} | متوسط:${st.med} | ضعيف:${st.weak} | لم ينجز:${st.noPrep}\n`;
+                
+                txt += `${idx+1}- ${s} | نقطة الأنشطة مسار: ${finalMassarGrade} (غياب:${st.absent} | تأخر:${st.late})\n`;
+                currentReportTableData.push([idx+1, s, st.absent, st.late, st.excellent, st.good, st.med, st.weak, st.noPrep, bonus, finalMassarGrade]);
             });
             html += `</table></div>`;
             display.innerHTML = html; currentReportText = txt;
@@ -939,6 +1015,7 @@ function viewReport() {
         display.style.display = 'block'; actions.style.display = 'flex';
     } 
 
+    // ----------- 2. تقرير الفروض المصغرة وتصحيح الدفاتر -----------
     else if (reportType === 'miniExams') {
         let datesToProcess = [];
         let reportTitle = "";
@@ -947,6 +1024,10 @@ function viewReport() {
             const date = document.getElementById('reportDate').value;
             if(date && db.miniExams[date] && db.miniExams[date][selClass]) datesToProcess.push(date);
             reportTitle = `تقرير الأنشطة والفروض: ${selClass} (${date})`;
+        } else if (tFrame === 'weekly') {
+            const week = document.getElementById('reportWeek').value;
+            if(week) Object.keys(db.miniExams).forEach(d => { if(isDateInWeek(d, week) && db.miniExams[d][selClass]) datesToProcess.push(d); });
+            reportTitle = `التقرير الأسبوعي للأنشطة والفروض: ${selClass} (${week})`;
         } else if (tFrame === 'monthly') {
             const month = document.getElementById('reportMonth').value;
             if(month) Object.keys(db.miniExams).forEach(d => { if(d.startsWith(month) && db.miniExams[d][selClass]) datesToProcess.push(d); });
@@ -965,6 +1046,7 @@ function viewReport() {
 
         let html = `<h4 style="color:var(--title-color);">📝 ${reportTitle}</h4>`;
         let txt = `*${reportTitle}*\n\n`;
+        currentReportTableData = [["التاريخ", "النشاط", "الرقم", "اسم التلميذ", "التقييم / النقطة"]];
 
         datesToProcess.forEach(date => {
             const dayExams = db.miniExams[date][selClass];
@@ -980,6 +1062,7 @@ function viewReport() {
                     if(grade) {
                         html += `<tr><td style="padding:8px; border:1px solid var(--border);">${idx+1}- ${student}</td><td style="padding:8px; border:1px solid var(--border); text-align:center; font-weight:bold;">${grade}</td></tr>`;
                         txt += `${idx+1}- ${student} | ${grade}\n`;
+                        currentReportTableData.push([date, type, idx+1, student, grade]);
                     }
                 });
                 html += `</table></div></div>`;
@@ -991,6 +1074,7 @@ function viewReport() {
         display.style.display = 'block'; actions.style.display = 'flex';
     }
 
+    // ----------- 3. الملاحظات الخاصة -----------
     else if (reportType === 'notes') {
         if (!db.notes[selClass] || Object.keys(db.notes[selClass]).length === 0) {
             display.innerHTML = '<p style="text-align:center; color:var(--text-muted);">لا توجد ملاحظات مسجلة لتلاميذ هذا القسم.</p>';
@@ -998,12 +1082,19 @@ function viewReport() {
         } 
         let html = `<h4 style="color:var(--title-color);">📝 تقرير الملاحظات الخاصة: ${selClass}</h4>`;
         let txt = `*تقرير الملاحظات الخاصة*\n*القسم:* ${selClass}\n\n`;
+        currentReportTableData = [["اسم التلميذ", "التاريخ", "الملاحظات"]];
+
         for (let student in db.notes[selClass]) {
             let studentHtml = `<div style="margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:5px;"><strong style="color:var(--title-color);">👤 ${student}:</strong><ul style="color:var(--text);">`;
             let hasNotes = false;
             Object.keys(db.notes[selClass][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => {
                 const notes = db.notes[selClass][student][d];
-                if(notes.length > 0) { hasNotes = true; studentHtml += `<li><em>${d}:</em> ${notes.join('، ')}</li>`; txt += `👤 *${student}* (${d}):\n- ${notes.join('\n- ')}\n`; }
+                if(notes.length > 0) { 
+                    hasNotes = true; 
+                    studentHtml += `<li><em>${d}:</em> ${notes.join('، ')}</li>`; 
+                    txt += `👤 *${student}* (${d}):\n- ${notes.join('\n- ')}\n`; 
+                    currentReportTableData.push([student, d, notes.join(' | ')]);
+                }
             });
             studentHtml += `</ul></div>`;
             if(hasNotes) { html += studentHtml; txt += '\n'; }
@@ -1012,6 +1103,7 @@ function viewReport() {
         display.style.display = 'block'; actions.style.display = 'flex';
     }
 
+    // ----------- 4. دفتر النصوص -----------
     else if (reportType === 'lessons') {
         let allLogs = [];
         for(let d in db.lessonLog) { if(db.lessonLog[d][selClass]) { db.lessonLog[d][selClass].forEach(log => allLogs.push({ date: d, ...log })); } }
@@ -1040,11 +1132,28 @@ function viewReport() {
                 if(log.details.steps && log.details.steps.length > 0) { html += `<em>القراءة:</em> ${log.details.steps.join('، ')}<br>`; txt += `القراءة: ${log.details.steps.join('، ')}\n`; }
                 if(log.details.content) { html += `<em>المحتوى:</em> ${log.details.content}<br>`; txt += `المحتوى: ${log.details.content}\n`; }
             }
+            if(log.details.pedagogicalNotes) {
+                html += `<em>📌 ملاحظة بيداغوجية:</em> ${log.details.pedagogicalNotes}<br>`;
+            }
             html += `</div>`; txt += `-------------------\n`;
         });
         display.innerHTML = html; currentReportText = txt;
         display.style.display = 'block'; actions.style.display = 'flex';
     }
+}
+
+// تصدير التقارير إلى Excel CSV قابل للتحرير
+function exportReportToExcel() {
+    if (currentReportTableData.length === 0) return alert("المرجو استخراج التقرير أولاً لتصديره.");
+    let csvContent = "\uFEFF"; // UTF-8 BOM لضمان قراءة الحروف العربية بدقة
+    currentReportTableData.forEach(row => {
+        csvContent += row.map(val => `"${val}"`).join(",") + "\n";
+    });
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a"); 
+    link.href = URL.createObjectURL(blob);
+    link.download = `تقرير_${document.getElementById('reportClassSelect').value}_محرر.csv`; 
+    link.click();
 }
 
 function shareReport(type) {
@@ -1059,6 +1168,7 @@ function shareReport(type) {
         link.download = `تقرير_${repType}_${document.getElementById('reportClassSelect').value}.txt`; link.click();
     }
 }
+
 function printPDFReport() {
     const printArea = document.getElementById('printArea');
     if(printArea.innerHTML.trim() === '' || document.getElementById('reportDisplay').style.display === 'none') {
@@ -1067,22 +1177,54 @@ function printPDFReport() {
     window.print();
 }
 
-/* ================== دوال فرعية لا تتأثر (القرعة، الإجراءات، دفتر النصوص) ================== */
+/* ================== النسخ الاحتياطي والاسترجاع الكامل (Backup / Restore) ================== */
+function backupDatabase() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `نسخة_احتياطية_دفتر_الأستاذ_${today.toISOString().split('T')[0]}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+    showToast("تم تنزيل النسخة الاحتياطية بنجاح على جهازك!");
+}
+
+function restoreDatabase(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (confirm("تحذير: سيتم استبدال جميع البيانات الحالية بالبيانات الموجودة في هذا الملف. هل أنت متأكد من الاسترجاع؟")) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const restoredDB = JSON.parse(e.target.result);
+                db = restoredDB;
+                initDBStructure();
+                saveToCloud(true);
+                init();
+                refreshCurrentView();
+                alert("تم استرجاع جميع البيانات بنجاح ومزامنتها سحابياً!");
+            } catch (err) {
+                alert("حدث خطأ أثناء قراءة الملف. تأكد من أنه ملف JSON صحيح.");
+            }
+        };
+        reader.readAsText(file);
+    }
+}
+
+/* ================== دوال الملف الشامل والملاحظات والإدارة ================== */
+function loadPortfolioStudents() { const cls = document.getElementById('portClassSelect').value; const select = document.getElementById('portStudentSelect'); const searchInput = document.getElementById('searchPortfolio'); document.getElementById('portfolioDisplay').style.display = 'none'; searchInput.value = ''; if(!cls) { select.style.display = 'none'; searchInput.style.display = 'none'; return; } select.innerHTML = '<option value="">-- اختر التلميذ --</option>'; db.students[cls].forEach((s, i) => select.innerHTML += `<option value="${s}">${i+1} - ${s}</option>`); select.style.display = 'block'; searchInput.style.display = 'block'; }
+function viewPortfolio() { const cls = document.getElementById('portClassSelect').value; const student = document.getElementById('portStudentSelect').value; const display = document.getElementById('portfolioDisplay'); if(!cls || !student) { display.style.display = 'none'; return; } let totalAbsences = 0; let totalLates = 0; Object.values(db.records).forEach(dayRec => { if(dayRec[cls]) { const sRec = dayRec[cls].find(s => s.name === student); if(sRec && sRec.attendance === 'غائب') totalAbsences++; if(sRec && sRec.attendance === 'متأخر') totalLates++; } }); let bonus = (db.bonusPoints[cls] && db.bonusPoints[cls][student]) ? db.bonusPoints[cls][student] : 0; let discHtml = ''; Object.values(db.disciplinary).forEach(log => { if(log.class === cls && log.student === student) discHtml += `<div class="note-item">📅 ${log.date} - إجراء مسجل</div>`; }); let html = `<h2 style="color:var(--title-color); border-bottom:2px solid var(--accent); padding-bottom:10px;">🎓 بطاقة التلميذ(ة): ${student}</h2>`; html += `<div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:20px;"><div style="background:var(--danger); color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">🚫 غيابات: ${totalAbsences}</div><div style="background:#f39c12; color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">⏳ تأخرات: ${totalLates}</div><div style="background:var(--accent); color:white; padding:10px; border-radius:5px; flex-grow:1; text-align:center;">⭐ نقط تحفيزية: ${bonus}</div></div>`; if(discHtml !== '') html += `<h4 style="color:var(--danger);">⚖️ الإجراءات التأديبية:</h4>${discHtml}`; html += `<h4 style="color:var(--title-color);">📝 الملاحظات السلوكية:</h4>`; let hasNotes = false; if (db.notes[cls] && db.notes[cls][student]) { Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => { const notes = db.notes[cls][student][d]; if(notes.length > 0) { hasNotes = true; const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة"); html += `<div class="note-item ${isPos ? 'positive':''}"><strong>${d}:</strong> ${notes.join('، ')}</div>`; } }); } if(!hasNotes) html += `<p style="color:var(--text-muted);">لا توجد ملاحظات مسجلة.</p>`; display.innerHTML = html; display.style.display = 'block'; }
+function loadNoteStudents() { const cls = document.getElementById('noteClassSelect').value; const select = document.getElementById('noteStudentSelect'); const searchInput = document.getElementById('searchNotes'); document.getElementById('noteCheckboxesArea').style.display = 'none'; document.getElementById('noteHistoryArea').style.display = 'none'; document.getElementById('classNotesArea').style.display = 'none'; searchInput.value = ''; if (!cls || !db.students[cls]) { select.style.display = 'none'; searchInput.style.display = 'none'; return; } select.innerHTML = '<option value="">-- اختر التلميذ --</option>'; db.students[cls].forEach((s, i) => select.innerHTML += `<option value="${s}">${i+1} - ${s}</option>`); select.style.display = 'block'; searchInput.style.display = 'block'; }
+function loadStudentHistory() { const date = document.getElementById('noteDate').value; const cls = document.getElementById('noteClassSelect').value; const student = document.getElementById('noteStudentSelect').value; const cbArea = document.getElementById('noteCheckboxesArea'); document.getElementById('classNotesArea').style.display = 'none'; if (!student) { cbArea.style.display = 'none'; document.getElementById('noteHistoryArea').style.display = 'none'; return; } document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]').forEach(cb => cb.checked = false); if (db.notes[cls] && db.notes[cls][student] && db.notes[cls][student][date]) { const todayNotes = db.notes[cls][student][date]; document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]').forEach(cb => { if (todayNotes.includes(cb.value)) cb.checked = true; }); } cbArea.style.display = 'block'; const histDiv = document.getElementById('noteHistory'); histDiv.innerHTML = ''; let hasHistory = false; if (db.notes[cls] && db.notes[cls][student]) { Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => { const notes = db.notes[cls][student][d]; if (notes.length > 0) { hasHistory = true; const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة"); histDiv.innerHTML += `<div class="note-item ${isPos ? 'positive' : ''}"><button class="btn-delete-note" title="حذف الملاحظة" onclick="deleteNoteRecord('${cls}', '${student}', '${d}')">🗑️</button><strong style="margin-right: 25px; color:var(--title-color);">📅 ${d}</strong><br><div style="margin-right: 25px; color:var(--text);">- ${notes.join('<br>- ')}</div></div>`; } }); } document.getElementById('studentArchiveTitle').innerText = `أرشيف ملاحظات: ${student}`; document.getElementById('noteHistoryArea').style.display = hasHistory ? 'block' : 'none'; }
+function saveNotes() { const date = document.getElementById('noteDate').value; const cls = document.getElementById('noteClassSelect').value; const student = document.getElementById('noteStudentSelect').value; if (!date || !cls || !student) return alert("المرجو إكمال الاختيارات."); const selectedNotes = Array.from(document.querySelectorAll('#noteCheckboxesArea input[type="checkbox"]:checked')).map(cb => cb.value); if (!db.notes[cls]) db.notes[cls] = {}; if (!db.notes[cls][student]) db.notes[cls][student] = {}; db.notes[cls][student][date] = selectedNotes; saveToCloud(true); loadStudentHistory(); }
+function deleteNoteRecord(cls, student, date) { if(confirm(`هل أنت متأكد من حذف الملاحظات المسجلة بتاريخ ${date}؟`)) { delete db.notes[cls][student][date]; saveToCloud(false, true); showToast("تم حذف الملاحظة بنجاح"); if(document.getElementById('classNotesArea').style.display === 'block') viewClassNotes(); else loadStudentHistory(); } }
+function viewClassNotes() { const cls = document.getElementById('noteClassSelect').value; const classArea = document.getElementById('classNotesArea'); const classDiv = document.getElementById('classNotesDisplay'); if (!cls) return alert("المرجو اختيار القسم أولاً."); classDiv.innerHTML = ''; let hasClassNotes = false; if (db.notes[cls]) { for (let student in db.notes[cls]) { let studentHtml = `<div style="background: rgba(128,128,128,0.05); padding: 10px; border-radius: 5px; margin-bottom: 10px; border-right: 4px solid var(--primary);">`; studentHtml += `<h4 style="margin: 0 0 10px 0; color: var(--title-color);">👤 ${student}</h4>`; let hasStudentNotes = false; Object.keys(db.notes[cls][student]).sort((a,b) => new Date(b) - new Date(a)).forEach(d => { const notes = db.notes[cls][student][d]; if (notes.length > 0) { hasClassNotes = true; hasStudentNotes = true; const isPos = notes.includes("تقديم مشاركة متميزة") || notes.includes("استحقاق نقطة حسنة"); studentHtml += `<div class="note-item ${isPos ? 'positive' : ''}" style="margin-left: 10px; margin-right: 10px;"><button class="btn-delete-note" title="حذف الملاحظة" onclick="deleteNoteRecord('${cls}', '${student}', '${d}')">🗑️</button><strong style="margin-right: 25px; color:var(--title-color);">📅 ${d}</strong><br><div style="margin-right: 25px; color:var(--text);">- ${notes.join('<br>- ')}</div></div>`; } }); studentHtml += `</div>`; if (hasStudentNotes) classDiv.innerHTML += studentHtml; } } if (!hasClassNotes) classDiv.innerHTML = '<p style="text-align: center; color: var(--text-muted);">لا توجد ملاحظات مسجلة لتلاميذ هذا القسم.</p>'; classArea.style.display = 'block'; document.getElementById('noteCheckboxesArea').style.display = 'none'; document.getElementById('noteHistoryArea').style.display = 'none'; document.getElementById('noteStudentSelect').value = ""; }
+
 function loadDiscStudents() { const cls = document.getElementById('discClassSelect').value; const sel = document.getElementById('discStudentSelect'); const up = document.getElementById('discUploadArea'); if (!cls || !db.students[cls]) { sel.style.display = 'none'; up.style.display = 'none'; return; } sel.innerHTML = '<option value="">-- اختر التلميذ --</option>'; db.students[cls].forEach(s => sel.innerHTML += `<option value="${s}">${s}</option>`); sel.style.display = 'block'; sel.onchange = () => { up.style.display = sel.value ? 'block' : 'none'; }; }
 function saveDisciplinary() { const date = document.getElementById('discDate').value; const cls = document.getElementById('discClassSelect').value; const student = document.getElementById('discStudentSelect').value; const fileInput = document.getElementById('discPdfFile'); if (!date || !cls || !student || !fileInput.files.length) return alert("أكمل البيانات المرفقة."); const file = fileInput.files[0]; if (file.size > 2 * 1024 * 1024) return alert("الـ PDF يتجاوز 2 ميغابايت."); const reader = new FileReader(); reader.onload = function(e) { db.disciplinary[Date.now()] = { date: date, class: cls, student: student, pdfData: e.target.result }; saveToCloud(true); document.getElementById('discStudentSelect').value = ''; fileInput.value = ''; document.getElementById('discUploadArea').style.display = 'none'; viewDisciplinary(); }; reader.readAsDataURL(file); }
 function viewDisciplinary() { const filterCls = document.getElementById('discFilterClass').value; const display = document.getElementById('discArchiveDisplay'); display.innerHTML = ''; if (!db.disciplinary || Object.keys(db.disciplinary).length === 0) return display.innerHTML = '<p style="color:var(--text-muted); text-align:center;">لا توجد إجراءات.</p>'; let logs = Object.values(db.disciplinary).sort((a,b) => new Date(b.date) - new Date(a.date)); if (filterCls) logs = logs.filter(l => l.class === filterCls); logs.forEach(log => { const id = Object.keys(db.disciplinary).find(k => db.disciplinary[k] === log); display.innerHTML += `<div class="log-entry" style="border-color:var(--danger);"><button class="delete-log" onclick="deleteDisciplinary('${id}')">حذف</button><h4 style="color:var(--danger);">👤 ${log.student}</h4><p style="color:var(--text);">القسم: ${log.class} | التاريخ: ${log.date}</p><button class="btn-primary" onclick="downloadPDF('${id}')">📄 تحميل التقرير</button></div>`; }); }
 function deleteDisciplinary(id) { if(confirm("حذف الإجراء نهائياً؟")) { delete db.disciplinary[id]; saveToCloud(false); viewDisciplinary(); } }
 function downloadPDF(id) { const link = document.createElement('a'); link.href = db.disciplinary[id].pdfData; link.download = `تقرير_${db.disciplinary[id].student}.pdf`; link.click(); }
-
-function loadRandomizerData() { const catSelect = document.getElementById('randCatSelect'); const catList = document.getElementById('randCatList'); const currentVal = catSelect.value; catSelect.innerHTML = '<option value="">-- اختر مجموعة الموضوعات --</option>'; catList.innerHTML = ''; Object.keys(db.randomTopics).forEach(cat => { catSelect.innerHTML += `<option value="${cat}">${cat}</option>`; catList.innerHTML += `<li><span style="color:var(--text);">📁 ${cat} (${db.randomTopics[cat].length} موضوع)</span><button class="btn-danger" style="padding: 5px 10px; font-size: 0.8rem;" onclick="deleteTopicCategory('${cat}')">حذف</button></li>`; }); catSelect.value = currentVal; }
-function addTopicCategory() { const catName = document.getElementById('newRandCatName').value.trim(); const file = document.getElementById('randFileInput').files[0]; if (!catName || !file) return alert("المرجو إدخال البيانات"); const reader = new FileReader(); reader.onload = function(e) { db.randomTopics[catName] = e.target.result.split('\n').map(l => l.trim()).filter(l => l.length > 0); document.getElementById('newRandCatName').value = ''; document.getElementById('randFileInput').value = ''; saveToCloud(true); loadRandomizerData(); }; reader.readAsText(file); }
-function deleteTopicCategory(catName) { if(confirm(`تأكيد حذف "${catName}"؟`)) { delete db.randomTopics[catName]; saveToCloud(false); loadRandomizerData(); } }
-function drawRandom(type) { const cls = document.getElementById('randClassSelect').value; const cat = document.getElementById('randCatSelect').value; const resDiv = document.getElementById('drawResult'); let resultHtml = ''; if ((type === 'both' || type === 'student') && (!cls || !db.students[cls] || db.students[cls].length === 0)) return alert("المرجو اختيار قسم."); if ((type === 'both' || type === 'topic') && (!cat || !db.randomTopics[cat] || db.randomTopics[cat].length === 0)) return alert("المرجو اختيار مجموعة."); resDiv.style.display = 'block'; resDiv.innerHTML = '<h2 style="color: var(--text-muted);">⏳ جاري السحب...</h2>'; setTimeout(() => { if (type === 'both' || type === 'student') resultHtml += `<h2 style="color: var(--primary);">👤 التلميذ: ${db.students[cls][Math.floor(Math.random() * db.students[cls].length)]}</h2>`; if (type === 'both' || type === 'topic') resultHtml += `<h3 style="color: #e67e22;">🎯 الموضوع: ${db.randomTopics[cat][Math.floor(Math.random() * db.randomTopics[cat].length)]}</h3>`; resDiv.innerHTML = resultHtml; }, 800); }
-
-function toggleCompFields() { const c = document.getElementById('compSelect').value; ['texts','lang','expr','lit'].forEach(x => document.getElementById('comp_'+x).style.display = (c.includes(x==='texts'?'النصوص':x==='lang'?'اللغوي':x==='expr'?'الإنشاء':'المؤلفات')) ? 'block' : 'none'); }
-function saveLessonLog() { const date = document.getElementById('lessonDate').value; const cls = document.getElementById('lessonClassSelect').value; const comp = document.getElementById('compSelect').value; if (!date || !cls || !comp) return alert("المرجو إكمال الاختيارات."); let entry = { id: Date.now(), component: comp, details: {} }; if (comp === 'النصوص') { entry.details.title = document.getElementById('texts_title').value; entry.details.session1 = Array.from(document.querySelectorAll('input[name="texts_s1"]:checked')).map(cb => cb.value); entry.details.analysis = Array.from(document.querySelectorAll('input[name="texts_s2_analysis"]:checked')).map(cb => cb.value); entry.details.session2_end = Array.from(document.querySelectorAll('input[name="texts_s2_end"]:checked')).map(cb => cb.value); } else if (comp === 'الدرس اللغوي') { entry.details.title = document.getElementById('lang_title').value; } else if (comp === 'التعبير والإنشاء') { entry.details.title = document.getElementById('expr_title').value; entry.details.steps = Array.from(document.querySelectorAll('input[name="expr_steps"]:checked')).map(cb => cb.value); } else if (comp === 'المؤلفات') { entry.details.steps = Array.from(document.querySelectorAll('input[name="lit_steps"]:checked')).map(cb => cb.value); entry.details.content = document.getElementById('lit_content').value; } if (!db.lessonLog[date]) db.lessonLog[date] = {}; if (!db.lessonLog[date][cls]) db.lessonLog[date][cls] = []; db.lessonLog[date][cls].push(entry); document.querySelectorAll('#lessonLogTab input[type="text"], #lessonLogTab textarea').forEach(el => el.value = ''); document.querySelectorAll('#lessonLogTab input[type="checkbox"]').forEach(el => el.checked = false); document.getElementById('compSelect').value = ''; toggleCompFields(); saveToCloud(true); viewLessonLog(); }
-function viewLessonLog() { const date = document.getElementById('lessonDate').value; const cls = document.getElementById('lessonClassSelect').value; const area = document.getElementById('lessonDisplayArea'); const display = document.getElementById('lessonLogDisplay'); if (!date || !cls || !db.lessonLog[date] || !db.lessonLog[date][cls] || db.lessonLog[date][cls].length === 0) { area.style.display = 'none'; return; } const logs = db.lessonLog[date][cls]; let html = ''; logs.forEach(log => { html += `<div class="log-entry"><button class="delete-log" onclick="deleteLessonLog(${log.id})">حذف</button><h4 style="color:var(--title-color);">📘 المكون: ${log.component}</h4>`; if (log.component === 'النصوص') { if(log.details.title) html += `<strong style="color:var(--text);">العنوان:</strong> <span style="color:var(--text);">${log.details.title}</span><br>`; if(log.details.session1 && log.details.session1.length > 0) html += `<strong style="color:var(--text);">الحصة الأولى:</strong><ul style="color:var(--text);"><li>${log.details.session1.join('</li><li>')}</li></ul>`; if(log.details.analysis && log.details.analysis.length > 0) html += `<strong style="color:var(--text);">الحصة الثانية (تحليل):</strong><ul style="color:var(--text);"><li>${log.details.analysis.join('</li><li>')}</li></ul>`; if(log.details.session2_end && log.details.session2_end.length > 0) html += `<strong style="color:var(--text);">خواتيم:</strong><ul style="color:var(--text);"><li>${log.details.session2_end.join('</li><li>')}</li></ul>`; } else if (log.component === 'الدرس اللغوي') { html += `<strong style="color:var(--text);">الظاهرة اللغوية:</strong> <span style="color:var(--text);">${log.details.title || 'لم يحدد'}</span><br>`; } else if (log.component === 'التعبير والإنشاء') { if(log.details.title) html += `<strong style="color:var(--text);">المهارة:</strong> <span style="color:var(--text);">${log.details.title}</span><br>`; if(log.details.steps && log.details.steps.length > 0) html += `<strong style="color:var(--text);">النشاط:</strong><ul style="color:var(--text);"><li>${log.details.steps.join('</li><li>')}</li></ul>`; } else if (log.component === 'المؤلفات') { if(log.details.steps && log.details.steps.length > 0) html += `<strong style="color:var(--text);">القراءة:</strong><ul style="color:var(--text);"><li>${log.details.steps.join('</li><li>')}</li></ul>`; if(log.details.content) html += `<strong style="color:var(--text);">المحتوى المنجز:</strong><p style="margin-top:5px; background:var(--card-bg); color:var(--text); padding:10px; border-radius:4px;">${log.details.content}</p>`; } html += `</div>`; }); display.innerHTML = html; area.style.display = 'block'; }
-function deleteLessonLog(id) { if(!confirm("حذف هذا السجل؟")) return; const date = document.getElementById('lessonDate').value; const cls = document.getElementById('lessonClassSelect').value; db.lessonLog[date][cls] = db.lessonLog[date][cls].filter(log => log.id !== id); saveToCloud(false); viewLessonLog(); }
 
 function addClass() { const name = document.getElementById('newClassName').value.trim(); if (!name) return alert("المرجو إدخال اسم القسم."); if (db.classes.includes(name)) return alert("موجود مسبقاً!"); db.classes.push(name); db.students[name] = []; document.getElementById('newClassName').value = ""; init(); saveToCloud(true); }
 function deleteClass() { const selClass = document.getElementById('manageClassSelect').value; if (!selClass) return alert("المرجو اختيار قسم."); if (confirm(`حذف قسم "${selClass}" بالكامل؟`)) { db.classes = db.classes.filter(c => c !== selClass); delete db.students[selClass]; init(); document.getElementById('studentManagementArea').style.display = 'none'; saveToCloud(true); } }
