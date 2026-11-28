@@ -90,26 +90,30 @@
         </div>
     </div>
 
-<!-- الملف الشامل للتلميذ (البحث الشامل عبر جميع الأقسام) -->
+    <!-- ملف التلميذ (البحث الشامل في جميع الأقسام والمستويات) -->
     <div id="portfolioTab" class="section">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📁 ملف التلميذ (البحث الشامل)</h3>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📁 ملف التلميذ (بحث شامل في جميع الأقسام والمستويات)</h3>
             
             <div class="global-search-wrapper">
-                <input type="text" class="search-bar" id="globalStudentSearch" 
-                       placeholder="🔍 اكتب اسم التلميذ أو بعض الحروف للبحث في جميع الأقسام..." 
-                       oninput="handleGlobalStudentSearch()" autocomplete="off">
+                <input type="text" class="search-bar" id="globalPortfolioSearch" placeholder="🔍 اكتب اسم التلميذ أو بعض الحروف من اسمه للبحث في جميع الأقسام..." oninput="searchAllStudentsPortfolio()" autocomplete="off">
                 <div id="globalSearchResults" class="autocomplete-dropdown"></div>
             </div>
 
-            <!-- بطاقة المعلومات الأولية للتلميذ -->
-            <div id="studentBasicInfo" style="display:none;"></div>
+            <div id="portfolioSummaryCard" class="student-summary-card" style="display:none;">
+                <div class="student-summary-row"><strong>اسم التلميذ:</strong> <span id="portResName"></span></div>
+                <div class="student-summary-row"><strong>المستوى:</strong> <span id="portResLevel"></span></div>
+                <div class="student-summary-row"><strong>القسم:</strong> <span id="portResClass"></span></div>
+                
+                <button class="btn-primary" id="btnMorePortfolioInfo" style="margin-top: 15px; width: 100%; background-color: var(--secondary);" onclick="togglePortfolioDetails()">
+                    📋 مزيد معلومات
+                </button>
+            </div>
 
-            <!-- التفاصيل الكاملة (تظهر عند الضغط على زر مزيد معلومات) -->
-            <div id="portfolioDisplay" style="display:none; animation: fadeIn 0.3s;"></div>
+            <div id="portfolioDisplay" style="display:none; margin-top: 15px;"></div>
         </div>
     </div>
-    
+
     <!-- الإجراءات التأديبية -->
     <div id="disciplinaryTab" class="section">
         <div class="card" style="border: 1px solid var(--danger);">
@@ -156,7 +160,6 @@
                 <button class="btn-warning" onclick="resetExcludedStudents()">🔄 إعادة تعيين المستبعدين</button>
             </div>
 
-            <!-- مؤقت التحدي -->
             <div class="timer-box">
                 <div style="font-size: 0.95rem; color: #d1d8e0;">⏱️ مؤقت الإلقاء والتحدي:</div>
                 <div class="timer-display" id="timerDisplay">01:00</div>
@@ -248,9 +251,9 @@
                     </div>
                 </div>
             </div>
-            <div id="comp_lang" style="display:none; animation: fadeIn 0.3s;"><input type="text" id="lang_title" placeholder="الظاهرة اللغوية" style="width: 100%;"></div>
+            <div id="comp_lang" style="display:none; animation: fadeIn 0.3s;"><input type="text" id="lang_title" placeholder="الظاهرة اللغوية" style="width: 100%; box-sizing: border-box;"></div>
             <div id="comp_expr" style="display:none; animation: fadeIn 0.3s;">
-                <input type="text" id="expr_title" placeholder="عنوان المهارة" style="width: 100%; margin-bottom: 10px;">
+                <input type="text" id="expr_title" placeholder="عنوان المهارة" style="width: 100%; margin-bottom: 10px; box-sizing: border-box;">
                 <div class="options-group">
                     <label><input type="checkbox" name="expr_steps" value="أنشطة الاكتساب"> أنشطة الاكتساب</label>
                     <label><input type="checkbox" name="expr_steps" value="أنشطة التطبيق"> أنشطة التطبيق</label>
@@ -263,10 +266,9 @@
                     <label><input type="checkbox" name="lit_steps" value="القراءة التحليلية"> القراءة التحليلية</label>
                     <label><input type="checkbox" name="lit_steps" value="القراءة التركيبية"> القراءة التركيبية</label>
                 </div>
-                <textarea id="lit_content" placeholder="المحتوى المنجز..."></textarea>
+                <textarea id="lit_content" placeholder="المحتوى المنجز..." style="width: 100%; box-sizing: border-box;"></textarea>
             </div>
 
-            <!-- خانة التوجيهات والملاحظات البيداغوجية السريعة -->
             <div style="margin-top: 15px;">
                 <label style="font-weight: bold; color: var(--primary); display: block; margin-bottom: 5px;">📌 ملاحظات وتوجيهات بيداغوجية سريعة للحصة القادمة (اختياري):</label>
                 <textarea id="lessonPedagogicalNotes" placeholder="مثال: تعزيز المكتسبات في درس الاستعارة، التوقف عند منتصف التحليل..." style="width: 100%; box-sizing: border-box;"></textarea>
@@ -320,6 +322,7 @@
                     <label><input type="checkbox" value="الإكثار من التشويش والحركة"> الإكثار من التشويش والحركة</label>
                     <label><input type="checkbox" value="الحديث الثنائي أو الجانبي أثناء الشرح"> الحديث الثنائي أو الجانبي</label>
                     <label style="color: var(--accent); font-weight:bold;"><input type="checkbox" value="تقديم مشاركة متميزة"> تقديم مشاركة متميزة 🌟</label>
+                    <label style="color: var(--accent); font-weight:bold;"><input type="checkbox" value="استحقاق نقطة حسنة"> استحقاق نقطة حسنة 🌟</label>
                 </div>
                 <button class="btn-primary" style="margin-top:15px;" onclick="saveNotes()">💾 حفظ الملاحظات</button>
             </div>
@@ -412,6 +415,13 @@
             </div>
         </div>
         <div class="card" id="studentManagementArea" style="display:none;">
+            <div style="margin-bottom: 20px; padding-bottom: 20px; border-bottom: 2px solid var(--border);">
+                <strong style="display:block; margin-bottom:10px; color: var(--title-color);">📥 استيراد لائحة كاملة (txt):</strong>
+                <div style="display: flex; gap:10px;">
+                    <input type="file" id="fileInput" accept=".txt" style="flex-grow:1;">
+                    <button class="btn-primary" onclick="importStudents()">استيراد</button>
+                </div>
+            </div>
             <div style="margin-bottom: 20px;">
                 <strong style="display:block; margin-bottom:10px; color: var(--title-color);">➕ إضافة تلميذ:</strong>
                 <div style="display: flex; gap:10px;">
