@@ -121,4 +121,27 @@ h2, h3, h4 { color: var(--title-color); margin-top: 0; }
     #printArea, #printArea * { visibility: visible; color: black !important; }
     #printArea { position: absolute; left: 0; top: 0; width: 100%; }
     .no-print { display: none !important; }
+/* تنسيق البحث الشامل في ملف التلميذ */
+.global-search-wrapper { position: relative; width: 100%; margin-bottom: 15px; }
+.autocomplete-dropdown {
+    position: absolute; top: 100%; right: 0; left: 0;
+    background: var(--card-bg); border: 2px solid var(--accent);
+    border-top: none; border-radius: 0 0 8px 8px;
+    max-height: 240px; overflow-y: auto; z-index: 1000;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.15); display: none;
+}
+.autocomplete-item {
+    padding: 12px 15px; border-bottom: 1px solid var(--border);
+    cursor: pointer; display: flex; justify-content: space-between;
+    align-items: center; transition: 0.2s;
+}
+.autocomplete-item:hover { background: rgba(39, 174, 96, 0.12); }
+.autocomplete-badge {
+    font-size: 0.8rem; background: var(--secondary); color: white;
+    padding: 3px 8px; border-radius: 4px;
+}
+.student-id-card {
+    background: rgba(52, 152, 219, 0.06); border: 1px solid #3498db;
+    border-right: 5px solid #3498db; padding: 18px; border-radius: 8px;
+    margin-bottom: 15px; line-height: 2;
 }
