@@ -90,19 +90,26 @@
         </div>
     </div>
 
-    <!-- الملف الشامل للتلميذ -->
+<!-- الملف الشامل للتلميذ (البحث الشامل عبر جميع الأقسام) -->
     <div id="portfolioTab" class="section">
         <div class="card">
-            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📁 الملف الشامل للتلميذ</h3>
-            <div class="controls">
-                <select id="portClassSelect" onchange="loadPortfolioStudents()"><option value="">-- اختر القسم --</option></select>
-                <input type="text" class="search-bar" id="searchPortfolio" placeholder="🔍 ابحث واكتب اسم التلميذ هنا..." onkeyup="filterDropdown('searchPortfolio', 'portStudentSelect', 'portClassSelect')">
-                <select id="portStudentSelect" onchange="viewPortfolio()" style="display:none;"><option value="">-- اختر التلميذ --</option></select>
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">📁 ملف التلميذ (البحث الشامل)</h3>
+            
+            <div class="global-search-wrapper">
+                <input type="text" class="search-bar" id="globalStudentSearch" 
+                       placeholder="🔍 اكتب اسم التلميذ أو بعض الحروف للبحث في جميع الأقسام..." 
+                       oninput="handleGlobalStudentSearch()" autocomplete="off">
+                <div id="globalSearchResults" class="autocomplete-dropdown"></div>
             </div>
-            <div id="portfolioDisplay" style="display:none;"></div>
+
+            <!-- بطاقة المعلومات الأولية للتلميذ -->
+            <div id="studentBasicInfo" style="display:none;"></div>
+
+            <!-- التفاصيل الكاملة (تظهر عند الضغط على زر مزيد معلومات) -->
+            <div id="portfolioDisplay" style="display:none; animation: fadeIn 0.3s;"></div>
         </div>
     </div>
-
+    
     <!-- الإجراءات التأديبية -->
     <div id="disciplinaryTab" class="section">
         <div class="card" style="border: 1px solid var(--danger);">
