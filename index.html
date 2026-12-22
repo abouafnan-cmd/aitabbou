@@ -12,13 +12,16 @@
 
 <div id="pinScreen">
     <div class="pin-card">
-        <div style="font-size: 3rem; margin-bottom: 15px;">💼</div>
-        <h2 id="pinTitle">مرحباً أستاذي</h2>
-        <p id="pinHint">المرجو إدخال الرمز السري للمتابعة</p>
-        <div class="pin-input-container">
-            <input type="password" id="pinCode" maxlength="4" placeholder="••••" oninput="checkPinLength()">
+        <div style="font-size: 3rem; margin-bottom: 15px;">🔐</div>
+        <h2>تسجيل الدخول الآمن</h2>
+        <p>المنصة محمية ومشفرة عبر Firebase</p>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:15px;">
+            <input type="email" id="loginEmail" placeholder="البريد الإلكتروني" style="width:100%; box-sizing:border-box; direction:ltr; text-align:right;">
+            <input type="password" id="loginPassword" placeholder="كلمة المرور" style="width:100%; box-sizing:border-box;">
         </div>
-        <button class="btn-primary" style="width: 100%; font-size: 1.1rem;" onclick="processPin()">تأكيد الدخول</button>
+        <button class="btn-primary" style="width:100%; font-size:1.05rem; margin-bottom:10px;" onclick="loginWithFirebase()">دخول آمن</button>
+        <button class="btn-warning" id="bioLoginBtn" style="width:100%; font-size:1rem; display:none;" onclick="unlockWithBiometrics()">👆 الدخول بالبصمة</button>
+        <div id="loginError" style="color:#ff7675; font-size:0.85rem; margin-top:10px;"></div>
     </div>
 </div>
 
@@ -389,8 +392,16 @@
         </div>
     </div>
 
-    <!-- الإدارة مع النسخ الاحتياطي -->
+    <!-- الإدارة مع الأمان والنسخ الاحتياطي -->
     <div id="management" class="section">
+        <div class="card">
+            <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">🔒 الأمان والخصوصية</h3>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn-primary" onclick="registerBiometrics()">👆 تفعيل الدخول بالبصمة على هذا الجهاز</button>
+                <button class="btn-danger" onclick="logoutFirebase()">🚪 تسجيل الخروج الآمن</button>
+            </div>
+        </div>
+
         <div class="card">
             <h3 style="border-bottom: 2px solid var(--border); padding-bottom: 10px;">💾 النسخ الاحتياطي والأمان الشامل</h3>
             <p style="color: var(--text-muted); font-size: 0.95rem;">قم بتنزيل نسخة احتياطية كاملة من جميع بيانات أقسامك وتلاميذك على حاسوبك تحسباً لأي طارئ:</p>
@@ -435,8 +446,12 @@
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="app.js"></script>
 
 </body>
 </html>
+```[cite: 1]
+
+بعد حفظ الملف الجديد، أعد تحميل الصفحة (`Ctrl + F5`) وسجّل الدخول ببريدك الإلكتروني وكلمة المرور التي أضفتها في **Firebase Authentication**.
